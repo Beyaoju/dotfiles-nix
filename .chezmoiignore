@@ -1,0 +1,9 @@
+README.md
+
+# Herdr runtime state must remain local to each machine.
+.config/herdr/*.log
+.config/herdr/*.log.*
+.config/herdr/*.sock
+.config/herdr/session.json
+.config/herdr/sessions/**
+.config/herdr/.plugins.lock

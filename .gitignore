@@ -1,0 +1,9 @@
+.DS_Store
+
+# Herdr runtime state must remain local to each machine.
+dot_config/herdr/*.log
+dot_config/herdr/*.log.*
+dot_config/herdr/*.sock
+dot_config/herdr/session.json
+dot_config/herdr/sessions/
+dot_config/herdr/dot_plugins.lock
