@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$repo_dir"
+
+nix build --no-link .#darwinConfigurations.macos.system
+system_path=$(nix path-info .#darwinConfigurations.macos.system)
+
+sudo /nix/var/nix/profiles/default/bin/nix-env \
+  --profile /nix/var/nix/profiles/system \
+  --set "$system_path"
+sudo "$system_path/activate"

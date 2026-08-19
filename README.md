@@ -1,249 +1,318 @@
 # dotfiles
 
-Personal Neovim and Herdr configuration managed with
-[chezmoi](https://www.chezmoi.io/). This repository is shared between macOS and
-Arch Linux, including Omarchy.
+Declarative development environment shared between an Apple Silicon Mac and an
+x86_64 Omarchy machine.
 
-## What is managed
+- macOS uses nix-darwin with Home Manager embedded as a module.
+- Omarchy uses standalone Home Manager on top of Arch Linux.
+- Both hosts import the same Home Manager module for packages and dotfiles.
+- `flake.lock` pins every upstream input for reproducible rebuilds.
 
-| Chezmoi source | Installed path |
-| --- | --- |
-| `dot_config/nvim/` | `~/.config/nvim/` |
-| `dot_config/herdr/config.toml` | `~/.config/herdr/config.toml` |
+## Architecture
 
-Herdr logs, sockets, sessions, and generated plugin state are deliberately
-excluded. Each machine keeps its own workspaces and runtime state.
+```text
+flake.nix
+├── darwinConfigurations.macos
+│   ├── hosts/macos.nix
+│   ├── nix-homebrew
+│   └── modules/home.nix
+└── homeConfigurations.omarchy
+    ├── hosts/omarchy.nix
+    └── modules/home.nix
 
-With chezmoi's default `file` mode, it installs regular files rather than links
-into this repository. Changes made in `~/.config` must therefore be captured
-with `chezmoi re-add` before committing.
-
-Only one dotfile manager should own these paths. Disable matching Home Manager,
-Nix, GNU Stow, or other dotfile-manager entries before applying this repo.
-
-## Publish the repository
-
-Create an empty private or public repository on your Git host, then connect and
-push this local repository. Substitute its Git URL for `<repo-url>` throughout
-this guide.
-
-```sh
-cd "$(chezmoi source-path)"
-git remote add origin <repo-url>
-git push -u origin main
+modules/home.nix
+├── shared packages
+├── Neovim
+├── Herdr
+└── shared config files
 ```
 
-For example, an SSH URL for GitHub looks like
-`git@github.com:<username>/dotfiles.git`.
+| Output | Platform | Activation |
+| --- | --- | --- |
+| `macos` | `aarch64-darwin` | `./bin/apply-macos` |
+| `omarchy` | `x86_64-linux` | `home-manager switch` |
 
-## Set up macOS
+The username is declared once in `flake.nix`. Change it there before the first
+activation if the Omarchy username is not `austinb`.
 
-### 1. Install the tools
+## Managed state
 
-Install [Homebrew](https://brew.sh/) first if it is not already available, then
-run:
+Shared Home Manager installs:
 
-```sh
-brew install chezmoi neovim herdr ripgrep lazygit
+- Neovim
+- ripgrep, fd, fzf, jq, and lazygit
+- Node.js and Prettier
+- Download tools required by `lazy.nvim` and Mason
+- Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
+
+On macOS, nix-homebrew installs or adopts Homebrew, then nix-darwin manages
+Herdr through its official Homebrew Core bottle. This avoids source-only Rust
+dependencies that some managed networks block. The Homebrew activation is
+idempotent and does not automatically update or remove unrelated formulae.
+Apple's system Git remains in use on macOS so it can honor system-managed
+certificate authorities.
+
+Home Manager links:
+
+- `~/dotfiles/config/nvim/` to `~/.config/nvim`
+- `~/dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
+
+Herdr logs, sockets, sessions, plugins, and workspace state remain local and
+writable under `~/.config/herdr`. Only its authored `config.toml` is managed.
+
+Neovim itself and its supporting command-line tools come from Nix. The current
+Neovim configuration intentionally keeps `lazy.nvim` and Mason, so the first
+launch downloads pinned plugins and configured language servers into Neovim's
+user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
+
+## Repository layout
+
+```text
+.
+├── bin/apply-macos
+├── config/
+│   ├── herdr/config.toml
+│   └── nvim/
+├── hosts/
+│   ├── macos.nix
+│   └── omarchy.nix
+├── modules/home.nix
+├── flake.nix
+└── flake.lock
 ```
 
-The Neovim configuration expects a Nerd Font. It also uses `prettier` for
-JavaScript, TypeScript, JSON, CSS, and HTML formatting when `prettier` is
-available on `PATH`.
+These are out-of-store links, so editing either path edits the repository
+directly. Config-only changes take effect without a Home Manager switch.
+Package and system changes still create a new immutable generation when
+activated.
 
-### 2. Initialize safely
+GitHub inputs use Git transport because some managed networks block archive
+downloads while allowing normal repository fetches.
 
-Clone the source without changing the existing files in your home directory:
+## Prerequisite: install Nix
 
-```sh
-chezmoi init <repo-url>
-```
+This configuration expects Determinate Nix on both hosts. Determinate owns the
+Nix daemon, nix-homebrew owns the Homebrew installation, and nix-darwin owns the
+macOS system generation. That boundary is why `hosts/macos.nix` sets
+`nix.enable = false`.
 
-Review exactly what will change, then apply it:
+Review the installer and its system-level changes before running it. On macOS,
+download and open the official signed
+[Determinate Nix package](https://install.determinate.systems/determinate-pkg/stable/Universal),
+then complete Apple's Installer prompts.
 
-```sh
-chezmoi diff
-chezmoi apply
-```
-
-On a fresh machine where no existing config needs review, initialization and
-application can be combined:
-
-```sh
-chezmoi init --apply <repo-url>
-```
-
-### 3. Verify macOS
+On Omarchy, use the official shell installer:
 
 ```sh
-chezmoi status
-chezmoi verify
-herdr config check
-nvim --headless '+qa'
+curl --proto '=https' --tlsv1.2 -sSf -L \
+  https://install.determinate.systems/nix \
+  | sh -s -- install
 ```
 
-An empty `chezmoi status` means the installed files already match the source.
-The first Neovim launch needs network access while `lazy.nvim` downloads the
-pinned plugins.
-
-## Set up Arch Linux or Omarchy
-
-### 1. Install the tools
-
-Chezmoi is available from Arch's official repositories:
+Open a new shell after installation and confirm flakes work:
 
 ```sh
-sudo pacman -S --needed chezmoi git neovim ripgrep lazygit wl-clipboard
+nix --version
+nix flake --help >/dev/null
 ```
 
-Omarchy may already supply a Nerd Font and some of these developer tools.
-Install any missing language runtimes needed by your projects. Neovim's Mason
-plugins install configured language servers on first use, while formatting
-still expects `prettier` on `PATH`.
+## macOS setup
 
-Install Herdr using its official Linux installer:
+### 1. Clone the repository
+
+Apple's Git comes with the Xcode Command Line Tools. If `git` is unavailable,
+run `xcode-select --install` and complete Apple's installer first.
 
 ```sh
-curl -fsSL https://herdr.dev/install.sh | sh
+git clone <repo-url> ~/dotfiles
+cd ~/dotfiles
 ```
 
-Review the installer before running it if you do not already trust the script.
-Make sure the installation directory it reports is on `PATH`.
-
-### 2. Initialize safely
+### 2. Evaluate and build without activating
 
 ```sh
-chezmoi init <repo-url>
-chezmoi diff
-chezmoi apply
+nix flake check --all-systems --no-build
+nix build --no-link .#darwinConfigurations.macos.system
 ```
 
-For a fresh Omarchy installation, the shorter form is:
+Nothing under `/etc` or `~/.config` changes during these checks.
+
+### 3. Perform the first nix-darwin activation
+
+The apply script builds as your user, then requests administrator access only
+to update the system profile and activate the already built closure. Keeping
+network fetches outside the administrator phase also preserves system-managed
+certificate trust:
 
 ```sh
-chezmoi init --apply <repo-url>
+./bin/apply-macos
 ```
 
-### 3. Verify Arch
+Home Manager uses the backup suffix `hm-backup` during activation. If an
+unmanaged destination already exists, it is preserved instead of silently
+overwritten.
+
+### 4. Apply later macOS changes
 
 ```sh
-chezmoi status
-chezmoi verify
-herdr config check
-nvim --headless '+qa'
+cd ~/dotfiles
+./bin/apply-macos
 ```
 
-`wl-clipboard` provides Neovim's system clipboard integration under Wayland.
+## Omarchy setup
+
+### 1. Clone the repository
+
+Install Git with pacman first if Omarchy does not already provide it:
+
+```sh
+sudo pacman -S --needed git
+git clone <repo-url> ~/dotfiles
+cd ~/dotfiles
+```
+
+### 2. Evaluate and build without activating
+
+```sh
+nix flake check --all-systems --no-build
+nix build --no-link .#homeConfigurations.omarchy.activationPackage
+```
+
+The Omarchy build can take time on the first run because Herdr is built from
+its pinned source.
+
+### 3. Perform the first standalone Home Manager activation
+
+```sh
+nix build --out-link result-home-manager \
+  .#homeConfigurations.omarchy.activationPackage
+./result-home-manager/activate
+```
+
+The shared module installs the `home-manager` command into the user profile.
+
+### 4. Apply later Omarchy changes
+
+```sh
+cd ~/dotfiles
+home-manager switch --flake .#omarchy
+```
 
 ## Daily workflow
 
-### Edit on either machine
-
-Edit the live files normally:
+Edit the repository and review the change:
 
 ```sh
-nvim ~/.config/nvim
-nvim ~/.config/herdr/config.toml
-```
-
-Capture all changed managed files back into the chezmoi source:
-
-```sh
-chezmoi re-add
-```
-
-Inspect, commit, and push:
-
-```sh
-chezmoi cd
+cd ~/dotfiles
+nvim config/nvim
+nvim config/herdr/config.toml
 git diff
+```
+
+Format and evaluate the Nix configuration:
+
+```sh
+nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix
+nix flake check --all-systems --no-build
+```
+
+Apply on macOS:
+
+```sh
+./bin/apply-macos
+```
+
+Apply on Omarchy:
+
+```sh
+home-manager switch --flake .#omarchy
+```
+
+For package or module changes, commit only after the relevant host activates
+successfully. Config-only changes do not require activation:
+
+```sh
 git add .
-git commit -m "Update dotfiles"
+git commit -m "Update home configuration"
 git push
-exit
 ```
 
-`chezmoi re-add` only updates files that are already managed. It does not add
-Herdr's unmanaged logs, sockets, or session data.
+### Update Neovim plugins
 
-### Pull changes onto the other machine
-
-Check for unrecorded local edits first:
+The active configuration points directly into the repository. Start Neovim and
+update plugins normally:
 
 ```sh
-chezmoi diff
+cd ~/dotfiles
+nvim
 ```
 
-If the diff contains changes you want to keep, run `chezmoi re-add`, commit,
-and push them before updating. Then pull the repository and apply its desired
-state in one command:
+Run `:Lazy update`, close Neovim, review `config/nvim/lazy-lock.json`, and
+commit the intentional revision changes. No Home Manager activation is needed
+for the updated lockfile.
+
+## Updating pinned inputs
+
+Update all inputs explicitly, inspect the lockfile, build, and activate:
 
 ```sh
-chezmoi update
+cd ~/dotfiles
+nix flake update
+git diff -- flake.lock
+nix flake check --all-systems --no-build
 ```
 
-`chezmoi update` performs the equivalent of a Git pull in the source repository
-followed by `chezmoi apply`.
-
-### Preview or apply selected config
-
-Preview every pending change:
+Update only the Omarchy Herdr input after changing its release tag in
+`flake.nix`:
 
 ```sh
-chezmoi diff
-chezmoi apply --dry-run --verbose
+nix flake update herdr
 ```
 
-Apply only Neovim or Herdr:
+On macOS, Herdr comes from Homebrew Core. Upgrade it deliberately with
+`brew upgrade herdr`, validate it, and confirm the selected version before
+committing any related configuration change. Homebrew formula resolution is
+not pinned by `flake.lock`, so a fresh Mac may install a newer Herdr release
+than an existing Mac. Automatic upgrades remain disabled.
+
+## Verification
+
+After activation, verify that the Nix profile owns the programs and the managed
+configuration matches the active generation:
 
 ```sh
-chezmoi apply ~/.config/nvim
-chezmoi apply ~/.config/herdr/config.toml
+command -v nvim
+command -v herdr
+nvim --headless '+qa'
+herdr config check
 ```
 
-Edit a managed source file directly and immediately apply it:
-
-```sh
-chezmoi edit --apply ~/.config/herdr/config.toml
-```
-
-## Add another config
-
-Add a file or directory from the home directory, inspect the generated source,
-then commit it:
-
-```sh
-chezmoi add ~/.config/example
-chezmoi cd
-git status
-git add .
-git diff --staged
-```
-
-Before adding application directories, identify and exclude caches,
-credentials, logs, sockets, databases, and machine-specific runtime state.
+On macOS, `nvim` should resolve to `/etc/profiles/per-user/<username>/bin/nvim`,
+while `herdr` should resolve to `/opt/homebrew/bin/herdr`. Remove a duplicate
+Homebrew Neovim only after the Nix-managed version passes these checks.
 
 ## Troubleshooting
 
-Show the source repository location:
+Show the available flake outputs:
 
 ```sh
-chezmoi source-path
+nix flake show
 ```
 
-Check the installation and environment:
+Build without changing the active generation:
 
 ```sh
-chezmoi doctor
+nix build --no-link .#darwinConfigurations.macos.system
+nix build --no-link .#homeConfigurations.omarchy.activationPackage
 ```
 
-Restore a locally edited managed file to the repository version:
+If activation reports a file collision, inspect the destination and any
+adjacent `hm-backup` file before proceeding. Do not delete Herdr runtime files
+when resolving a collision. Its managed boundary is only `config.toml`.
 
-```sh
-chezmoi diff ~/.config/herdr/config.toml
-chezmoi apply ~/.config/herdr/config.toml
-```
+## Acknowledgements
 
-If `chezmoi status` reports that `~/.config/nvim` or `~/.config/herdr` changed
-type, another dotfile manager may have replaced the directory with a symlink.
-Disable that competing declaration and run `chezmoi apply` again.
+The macOS layout, nix-homebrew integration, and out-of-store linking approach
+were informed by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
+This repository keeps a separate Omarchy host and shared Home Manager module so
+the same authored configuration works across both operating systems.

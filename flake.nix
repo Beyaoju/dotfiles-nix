@@ -1,0 +1,95 @@
+{
+  description = "Shared Home Manager configuration for macOS and Omarchy";
+
+  inputs = {
+    nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=refs/heads/nixos-26.05&shallow=1";
+    nixpkgs-darwin.url = "git+https://github.com/NixOS/nixpkgs?ref=refs/heads/nixpkgs-26.05-darwin&shallow=1";
+
+    herdr-nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=refs/heads/nixos-unstable&shallow=1";
+    rust-overlay = {
+      url = "git+https://github.com/oxalica/rust-overlay?ref=refs/heads/master&shallow=1";
+      inputs.nixpkgs.follows = "herdr-nixpkgs";
+    };
+
+    home-manager = {
+      url = "git+https://github.com/nix-community/home-manager?ref=refs/heads/release-26.05&shallow=1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    nix-darwin = {
+      url = "git+https://github.com/nix-darwin/nix-darwin?ref=refs/heads/nix-darwin-26.05&shallow=1";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
+
+    brew-src = {
+      url = "git+https://github.com/Homebrew/brew?ref=refs/tags/6.0.16&shallow=1";
+      flake = false;
+    };
+
+    nix-homebrew = {
+      url = "git+https://github.com/zhaofengli/nix-homebrew?ref=refs/heads/main&shallow=1";
+      inputs.brew-src.follows = "brew-src";
+    };
+
+    herdr = {
+      url = "git+https://github.com/herdrdev/herdr?ref=refs/tags/v0.8.0&shallow=1";
+      inputs.nixpkgs.follows = "herdr-nixpkgs";
+      inputs.rust-overlay.follows = "rust-overlay";
+    };
+  };
+
+  outputs =
+    inputs@{
+      self,
+      nixpkgs,
+      nixpkgs-darwin,
+      home-manager,
+      nix-darwin,
+      nix-homebrew,
+      ...
+    }:
+    let
+      username = "austinb";
+      extraSpecialArgs = { inherit inputs username; };
+      omarchyPkgs = nixpkgs.legacyPackages.x86_64-linux;
+    in
+    {
+      homeConfigurations.omarchy = home-manager.lib.homeManagerConfiguration {
+        pkgs = omarchyPkgs;
+        inherit extraSpecialArgs;
+        modules = [
+          ./modules/home.nix
+          ./hosts/omarchy.nix
+        ];
+      };
+
+      darwinConfigurations.macos = nix-darwin.lib.darwinSystem {
+        system = "aarch64-darwin";
+        specialArgs = extraSpecialArgs;
+        modules = [
+          nix-homebrew.darwinModules.nix-homebrew
+          ./hosts/macos.nix
+          home-manager.darwinModules.home-manager
+          {
+            home-manager = {
+              useGlobalPkgs = true;
+              useUserPackages = true;
+              backupFileExtension = "hm-backup";
+              inherit extraSpecialArgs;
+              users.${username}.imports = [ ./modules/home.nix ];
+            };
+          }
+        ];
+      };
+
+      checks = {
+        x86_64-linux.omarchy = self.homeConfigurations.omarchy.activationPackage;
+        aarch64-darwin.macos = self.darwinConfigurations.macos.system;
+      };
+
+      formatter = {
+        x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt;
+        aarch64-darwin = nixpkgs-darwin.legacyPackages.aarch64-darwin.nixfmt;
+      };
+    };
+}
