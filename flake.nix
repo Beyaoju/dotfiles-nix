@@ -49,14 +49,24 @@
       ...
     }:
     let
-      username = "austinb";
-      extraSpecialArgs = { inherit inputs username; };
+      users = {
+        macos = "austinb";
+        omarchy = "beyaoju";
+      };
+      macosExtraSpecialArgs = {
+        inherit inputs;
+        username = users.macos;
+      };
+      omarchyExtraSpecialArgs = {
+        inherit inputs;
+        username = users.omarchy;
+      };
       omarchyPkgs = nixpkgs.legacyPackages.x86_64-linux;
     in
     {
       homeConfigurations.omarchy = home-manager.lib.homeManagerConfiguration {
         pkgs = omarchyPkgs;
-        inherit extraSpecialArgs;
+        extraSpecialArgs = omarchyExtraSpecialArgs;
         modules = [
           ./modules/home.nix
           ./hosts/omarchy.nix
@@ -65,7 +75,7 @@
 
       darwinConfigurations.macos = nix-darwin.lib.darwinSystem {
         system = "aarch64-darwin";
-        specialArgs = extraSpecialArgs;
+        specialArgs = macosExtraSpecialArgs;
         modules = [
           nix-homebrew.darwinModules.nix-homebrew
           ./hosts/macos.nix
@@ -75,8 +85,8 @@
               useGlobalPkgs = true;
               useUserPackages = true;
               backupFileExtension = "hm-backup";
-              inherit extraSpecialArgs;
-              users.${username}.imports = [ ./modules/home.nix ];
+              extraSpecialArgs = macosExtraSpecialArgs;
+              users.${users.macos}.imports = [ ./modules/home.nix ];
             };
           }
         ];

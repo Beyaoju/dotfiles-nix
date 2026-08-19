@@ -9,7 +9,7 @@
 let
   inherit (pkgs.stdenv.hostPlatform) system;
   homeDirectory = if pkgs.stdenv.isDarwin then "/Users/${username}" else "/home/${username}";
-  dotfiles = "${homeDirectory}/dotfiles";
+  dotfiles = "${homeDirectory}/.dotfiles";
 in
 {
   home = {

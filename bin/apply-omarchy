@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# shellcheck source=lib/common.sh
+source "$repo_dir/bin/lib/common.sh"
+
+require_platform Linux
+require_nix
+cd "$repo_dir"
+
+expected_user=$(nix eval --raw .#homeConfigurations.omarchy.config.home.username)
+actual_user=$(id -un)
+if [[ "$actual_user" != "$expected_user" ]]; then
+  printf 'The Omarchy configuration is for %s, but the current user is %s.\n' \
+    "$expected_user" "$actual_user" >&2
+  exit 1
+fi
+
+ensure_dotfiles_link "$repo_dir"
+
+activation_path=$(nix build \
+  --no-link \
+  --print-out-paths \
+  .#homeConfigurations.omarchy.activationPackage)
+
+HOME_MANAGER_BACKUP_EXT=hm-backup "$activation_path/activate"

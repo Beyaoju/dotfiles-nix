@@ -2,7 +2,13 @@
 
 set -euo pipefail
 
-repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# shellcheck source=lib/common.sh
+source "$repo_dir/bin/lib/common.sh"
+
+require_platform Darwin
+require_nix
+ensure_dotfiles_link "$repo_dir"
 cd "$repo_dir"
 
 nix build --no-link .#darwinConfigurations.macos.system

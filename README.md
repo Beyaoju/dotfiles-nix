@@ -29,11 +29,12 @@ modules/home.nix
 
 | Output | Platform | Activation |
 | --- | --- | --- |
-| `macos` | `aarch64-darwin` | `./bin/apply-macos` |
-| `omarchy` | `x86_64-linux` | `home-manager switch` |
+| `macos` | `aarch64-darwin` | `./bin/apply` |
+| `omarchy` | `x86_64-linux` | `./bin/apply` |
 
-The username is declared once in `flake.nix`. Change it there before the first
-activation if the Omarchy username is not `austinb`.
+Host identities are declared separately in `flake.nix`: `austinb` for macOS
+and `beyaoju` for Omarchy. The apply scripts verify the current platform and,
+on Omarchy, the current username before changing anything.
 
 ## Managed state
 
@@ -54,8 +55,13 @@ certificate authorities.
 
 Home Manager links:
 
-- `~/dotfiles/config/nvim/` to `~/.config/nvim`
-- `~/dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
+- `~/.dotfiles/config/nvim/` to `~/.config/nvim`
+- `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
+
+`~/.dotfiles` is a stable alias for the repository. `./bin/apply` creates it as
+a symbolic link to the current checkout when it does not exist, so the actual
+clone can live anywhere. If that path already points somewhere else, activation
+stops with an error rather than replacing it.
 
 Herdr logs, sockets, sessions, plugins, and workspace state remain local and
 writable under `~/.config/herdr`. Only its authored `config.toml` is managed.
@@ -69,7 +75,11 @@ user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
 
 ```text
 .
-├── bin/apply-macos
+├── bin/
+│   ├── apply
+│   ├── apply-macos
+│   ├── apply-omarchy
+│   └── lib/common.sh
 ├── config/
 │   ├── herdr/config.toml
 │   └── nvim/
@@ -118,17 +128,20 @@ nix flake --help >/dev/null
 
 ## macOS setup
 
-### 1. Clone the repository
+### 1. Clone the repository anywhere
 
 Apple's Git comes with the Xcode Command Line Tools. If `git` is unavailable,
 run `xcode-select --install` and complete Apple's installer first.
 
 ```sh
-git clone <repo-url> ~/dotfiles
-cd ~/dotfiles
+git clone <repo-url> ~/src/dotfiles
+cd ~/src/dotfiles
 ```
 
-### 2. Evaluate and build without activating
+The location is not significant. The first apply creates `~/.dotfiles` as a
+stable alias for this checkout.
+
+### 2. Optionally evaluate and build without activating
 
 ```sh
 nix flake check --all-systems --no-build
@@ -137,7 +150,7 @@ nix build --no-link .#darwinConfigurations.macos.system
 
 Nothing under `/etc` or `~/.config` changes during these checks.
 
-### 3. Perform the first nix-darwin activation
+### 3. Apply the configuration
 
 The apply script builds as your user, then requests administrator access only
 to update the system profile and activate the already built closure. Keeping
@@ -145,7 +158,7 @@ network fetches outside the administrator phase also preserves system-managed
 certificate trust:
 
 ```sh
-./bin/apply-macos
+./bin/apply
 ```
 
 Home Manager uses the backup suffix `hm-backup` during activation. If an
@@ -155,47 +168,50 @@ overwritten.
 ### 4. Apply later macOS changes
 
 ```sh
-cd ~/dotfiles
-./bin/apply-macos
+cd ~/.dotfiles
+./bin/apply
 ```
 
 ## Omarchy setup
 
-### 1. Clone the repository
+### 1. Clone the repository anywhere
 
 Install Git with pacman first if Omarchy does not already provide it:
 
 ```sh
 sudo pacman -S --needed git
-git clone <repo-url> ~/dotfiles
-cd ~/dotfiles
+git clone <repo-url> ~/src/dotfiles
+cd ~/src/dotfiles
 ```
 
-### 2. Evaluate and build without activating
+The apply script expects the current Omarchy user to be `beyaoju`, matching the
+declaration in `flake.nix`.
+
+### 2. Optionally evaluate without activating
 
 ```sh
 nix flake check --all-systems --no-build
-nix build --no-link .#homeConfigurations.omarchy.activationPackage
 ```
 
-The Omarchy build can take time on the first run because Herdr is built from
-its pinned source.
+### 3. Apply the standalone Home Manager configuration
 
-### 3. Perform the first standalone Home Manager activation
+Run the same command used on macOS:
 
 ```sh
-nix build --out-link result-home-manager \
-  .#homeConfigurations.omarchy.activationPackage
-./result-home-manager/activate
+./bin/apply
 ```
 
-The shared module installs the `home-manager` command into the user profile.
+The script verifies Linux and the `beyaoju` account, creates the stable
+`~/.dotfiles` alias, builds the pinned Home Manager generation, preserves
+colliding files with the suffix `hm-backup`, and activates it. The first build
+can take time because Herdr is built from its pinned source. The shared module
+also installs the `home-manager` command into the user profile.
 
 ### 4. Apply later Omarchy changes
 
 ```sh
-cd ~/dotfiles
-home-manager switch --flake .#omarchy
+cd ~/.dotfiles
+./bin/apply
 ```
 
 ## Daily workflow
@@ -203,7 +219,7 @@ home-manager switch --flake .#omarchy
 Edit the repository and review the change:
 
 ```sh
-cd ~/dotfiles
+cd ~/.dotfiles
 nvim config/nvim
 nvim config/herdr/config.toml
 git diff
@@ -216,16 +232,10 @@ nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix
 nix flake check --all-systems --no-build
 ```
 
-Apply on macOS:
+Apply on either machine:
 
 ```sh
-./bin/apply-macos
-```
-
-Apply on Omarchy:
-
-```sh
-home-manager switch --flake .#omarchy
+./bin/apply
 ```
 
 For package or module changes, commit only after the relevant host activates
@@ -243,7 +253,7 @@ The active configuration points directly into the repository. Start Neovim and
 update plugins normally:
 
 ```sh
-cd ~/dotfiles
+cd ~/.dotfiles
 nvim
 ```
 
@@ -256,7 +266,7 @@ for the updated lockfile.
 Update all inputs explicitly, inspect the lockfile, build, and activate:
 
 ```sh
-cd ~/dotfiles
+cd ~/.dotfiles
 nix flake update
 git diff -- flake.lock
 nix flake check --all-systems --no-build
@@ -288,8 +298,9 @@ herdr config check
 ```
 
 On macOS, `nvim` should resolve to `/etc/profiles/per-user/<username>/bin/nvim`,
-while `herdr` should resolve to `/opt/homebrew/bin/herdr`. Remove a duplicate
-Homebrew Neovim only after the Nix-managed version passes these checks.
+while `herdr` should resolve to `/opt/homebrew/bin/herdr`. On Omarchy, both
+should resolve through the Nix user profile. Remove a duplicate Homebrew
+Neovim only after the Nix-managed version passes these checks.
 
 ## Troubleshooting
 
@@ -309,6 +320,17 @@ nix build --no-link .#homeConfigurations.omarchy.activationPackage
 If activation reports a file collision, inspect the destination and any
 adjacent `hm-backup` file before proceeding. Do not delete Herdr runtime files
 when resolving a collision. Its managed boundary is only `config.toml`.
+
+If `./bin/apply` reports that `~/.dotfiles` points somewhere else, inspect it
+before changing anything:
+
+```sh
+ls -ld ~/.dotfiles
+readlink ~/.dotfiles
+```
+
+The script intentionally does not replace an existing file, directory, or
+unrelated symbolic link at that path.
 
 ## Acknowledgements
 
