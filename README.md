@@ -41,22 +41,29 @@ on Omarchy, the current username before changing anything.
 Shared Home Manager installs:
 
 - Neovim
+- Starship, with zsh on macOS for autosuggestions and syntax highlighting
 - ripgrep, fd, fzf, jq, and lazygit
 - Node.js and Prettier
 - Download tools required by `lazy.nvim` and Mason
 - Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
 
-On macOS, nix-homebrew installs or adopts Homebrew, then nix-darwin manages
-Herdr through its official Homebrew Core bottle. This avoids source-only Rust
-dependencies that some managed networks block. The Homebrew activation is
-idempotent and does not automatically update or remove unrelated formulae.
-Apple's system Git remains in use on macOS so it can honor system-managed
-certificate authorities.
+On macOS, nix-homebrew installs or adopts Homebrew, and nix-darwin declares the
+brews and casks that should stay consistent across machines. Homebrew is a
+deliberate package-management layer here, not a workaround for any single
+package: put a formula or cask in `homebrew.brews` or `homebrew.casks` in
+`hosts/macos.nix` when Homebrew is the natural source for it.
+
+Herdr is one such entry, installed from its official Homebrew Core bottle
+because that avoids source-only Rust dependencies some managed networks block.
+The Homebrew activation is idempotent and does not automatically update or
+remove unrelated formulae. Apple's system Git remains in use on macOS so it can
+honor system-managed certificate authorities.
 
 Home Manager links:
 
 - `~/.dotfiles/config/nvim/` to `~/.config/nvim`
 - `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
+- `~/.dotfiles/config/starship.toml` to `~/.config/starship.toml`
 
 `~/.dotfiles` is a stable alias for the repository. `./bin/apply` creates it as
 a symbolic link to the current checkout when it does not exist, so the actual
@@ -82,7 +89,8 @@ user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
 │   └── lib/common.sh
 ├── config/
 │   ├── herdr/config.toml
-│   └── nvim/
+│   ├── nvim/
+│   └── starship.toml
 ├── hosts/
 │   ├── macos.nix
 │   └── omarchy.nix
