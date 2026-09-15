@@ -51,11 +51,30 @@ in
     sideloadInitLua = true;
   };
 
+  programs.starship = {
+    enable = true;
+    # Omarchy's own Bash initialization already starts Starship.
+    enableBashIntegration = !pkgs.stdenv.isLinux;
+  };
+
+  # Starship only writes its init into a shell Home Manager manages, and macOS
+  # has no other managed shell here.
+  programs.zsh = lib.mkIf pkgs.stdenv.isDarwin {
+    enable = true;
+    autosuggestion.enable = true;
+    syntaxHighlighting.enable = true;
+    initContent = ''
+      bindkey '^f' autosuggest-accept
+    '';
+  };
+
   xdg.enable = true;
 
   home.file = {
     ".config/nvim".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/nvim";
     ".config/herdr/config.toml".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/herdr/config.toml";
+    ".config/starship.toml".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/starship.toml";
   };
 }
