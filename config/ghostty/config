@@ -1,0 +1,23 @@
+# Ghostty ships Catppuccin as a built-in theme. The name has to match the
+# resource file exactly; the lowercase "catppuccin-mocha" spelling used by
+# other tools does not resolve.
+theme = Catppuccin Mocha
+
+# Installed by hosts/macos.nix via fonts.packages = [ pkgs.nerd-fonts.hack ].
+# The "Mono" variant keeps Nerd Font icons single-width, which is what
+# blink.cmp's nerd_font_variant = 'mono' in the Neovim config assumes.
+font-family = Hack Nerd Font Mono
+font-size = 15
+
+# Blur only reads as blur while the background is translucent, so these two
+# belong together.
+background-opacity = 0.8
+background-blur = 50
+
+# "auto" shows the tab bar only once a second tab exists. This is already
+# Ghostty's default; stated here so the intent survives a default change.
+window-show-tab-bar = auto
+
+# macOS equivalent of WezTerm's window_decorations = "RESIZE": drops the
+# titlebar while keeping the window rounded, resizable and native.
+macos-titlebar-style = hidden

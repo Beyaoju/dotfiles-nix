@@ -22,6 +22,7 @@
   homebrew = {
     enable = true;
     brews = [ "herdr" ];
+    casks = [ "ghostty" ];
     onActivation = {
       autoUpdate = false;
       cleanup = "none";

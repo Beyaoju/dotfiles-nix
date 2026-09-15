@@ -83,5 +83,10 @@ in
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/herdr/config.toml";
     ".config/starship.toml".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/starship.toml";
+  }
+  // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    # Only macOS installs Ghostty here; Omarchy ships and themes its own.
+    ".config/ghostty/config".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/ghostty/config";
   };
 }
