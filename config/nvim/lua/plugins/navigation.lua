@@ -32,7 +32,7 @@ return {
       { '<C-/>', function() Snacks.terminal() end, desc = 'Toggle Terminal', mode = { 'n', 't' } },
       { '<C-_>', function() Snacks.terminal() end, desc = 'which_key_ignore', mode = { 'n', 't' } },
       { 'gd', function() Snacks.picker.lsp_definitions() end, desc = 'Goto Definition' },
-      { 'gr', function()
+      { 'grr', function()
         Snacks.picker.lsp_references({
           transform = function(item)
             if not hide_tests then return true end
@@ -42,7 +42,7 @@ return {
       end, desc = 'Goto References' },
       { '<leader>t', function()
         hide_tests = not hide_tests
-        vim.notify('gr: test/spec files ' .. (hide_tests and 'hidden' or 'shown'))
+        vim.notify('grr: test/spec files ' .. (hide_tests and 'hidden' or 'shown'))
       end, desc = 'Toggle test files in References' },
     },
   },
