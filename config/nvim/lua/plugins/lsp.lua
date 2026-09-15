@@ -1,3 +1,6 @@
+-- `grr` can hide test/spec files, toggled at runtime by <leader>t
+local hide_tests = true
+
 return {
   {
     'mason-org/mason.nvim',
@@ -37,6 +40,28 @@ return {
         end,
         settings = { Lua = {} },
       })
+
+      -- these render through the Snacks picker, but they are LSP navigation, so
+      -- they belong here. plain keymap.set rather than a lazy.nvim `keys` table:
+      -- `keys` on this spec would turn lspconfig itself into a lazy plugin and
+      -- no server would attach until one of them was pressed.
+      vim.keymap.set('n', 'gd', function()
+        Snacks.picker.lsp_definitions()
+      end, { desc = 'Goto Definition' })
+
+      vim.keymap.set('n', 'grr', function()
+        Snacks.picker.lsp_references({
+          transform = function(item)
+            if not hide_tests then return true end
+            return not (item.file:match('%.test%.') or item.file:match('%.spec%.'))
+          end,
+        })
+      end, { desc = 'Goto References' })
+
+      vim.keymap.set('n', '<leader>t', function()
+        hide_tests = not hide_tests
+        vim.notify('grr: test/spec files ' .. (hide_tests and 'hidden' or 'shown'))
+      end, { desc = 'Toggle test files in References' })
     end,
   },
   {
@@ -62,6 +87,20 @@ return {
         'yamlls',
       },
       automatic_enable = true, -- already the default; kept explicit
+    },
+  },
+  {
+    -- completion: its main source is the LSP, so it sits with the LSP setup
+    'saghen/blink.cmp',
+    version = '*',
+    opts = {
+      keymap = {
+        preset = 'default',
+        ['<CR>'] = { 'accept', 'fallback' },
+      },
+      appearance = { nerd_font_variant = 'mono' },
+      sources = { default = { 'lsp', 'path', 'buffer', 'snippets' } },
+      completion = { documentation = { auto_show = true } },
     },
   },
 }
