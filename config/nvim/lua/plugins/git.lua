@@ -36,6 +36,20 @@ return {
     keys = {
       { '<leader>gg', function() Snacks.lazygit() end, desc = 'LazyGit' },
       { '<leader>gb', function() Snacks.picker.git_log_line() end, desc = 'Git Blame Line' },
+      {
+        '<leader>gf',
+        function()
+          -- log_file() passes the buffer name to `lazygit -f`, which filters the
+          -- commit log to that path. A nameless buffer would filter on '' instead.
+          if vim.api.nvim_buf_get_name(0) == '' then
+            vim.notify('Current buffer has no file', vim.log.levels.WARN)
+            return
+          end
+
+          Snacks.lazygit.log_file()
+        end,
+        desc = 'Git File History',
+      },
     },
   },
 }
