@@ -23,26 +23,14 @@ return {
       explorer = { enabled = true },
       notifier = { enabled = true },
       input = { enabled = true },
-      styles = {
-        terminal = {
-          keys = {
-            term_normal = {
-              '<C-Space>',
-              function() vim.cmd.stopinsert() end,
-              mode = 't',
-              expr = false,
-              desc = 'Exit Terminal Mode',
-            },
-          },
-        },
-      },
     },
     keys = {
       { '<leader>e', function() Snacks.explorer() end, desc = 'File Explorer' },
       { '<leader>f', function() Snacks.picker.files() end, desc = 'Find Files' },
       { '<leader>s', function() Snacks.picker.grep() end,  desc = 'Search Text' },
       { '<leader>b', function() Snacks.picker.buffers() end, desc = 'Buffers' },
-      { '<leader>t', function() Snacks.terminal() end, desc = 'Terminal' },
+      { '<C-/>', function() Snacks.terminal() end, desc = 'Toggle Terminal', mode = { 'n', 't' } },
+      { '<C-_>', function() Snacks.terminal() end, desc = 'which_key_ignore', mode = { 'n', 't' } },
       { 'gd', function() Snacks.picker.lsp_definitions() end, desc = 'Goto Definition' },
       { 'gr', function()
         Snacks.picker.lsp_references({
@@ -52,7 +40,7 @@ return {
           end,
         })
       end, desc = 'Goto References' },
-      { '<leader>gt', function()
+      { '<leader>t', function()
         hide_tests = not hide_tests
         vim.notify('gr: test/spec files ' .. (hide_tests and 'hidden' or 'shown'))
       end, desc = 'Toggle test files in References' },

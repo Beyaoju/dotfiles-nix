@@ -5,6 +5,11 @@ vim.keymap.set('n', '<Esc>', ':nohlsearch<CR>:w<CR>', { desc = 'Clear Search Hig
 vim.keymap.set('n', '<C-a>', 'ggVG', { desc = 'Select All' })
 vim.keymap.set('n', '<leader>n', '<cmd>enew<cr>', { desc = 'New Buffer' })
 vim.keymap.set('n', '<leader>x', '<cmd>bd<cr>', { desc = 'Close Buffer' })
+
+-- keep the cursor centered while scrolling half a page
+vim.keymap.set('n', '<C-d>', '<C-d>zz', { desc = 'Scroll Down and Center' })
+vim.keymap.set('n', '<C-u>', '<C-u>zz', { desc = 'Scroll Up and Center' })
+
 -- pasting over a selection no longer clobbers your clipboard
 vim.cmd([[ xnoremap <expr> p 'pgv"'.v:register.'y' ]])
 
@@ -13,6 +18,3 @@ vim.keymap.set('n', '<A-j>', ':m .+1<CR>==', { desc = 'Move Line Down' })
 vim.keymap.set('n', '<A-k>', ':m .-2<CR>==', { desc = 'Move Line Up' })
 vim.keymap.set('v', '<A-j>', ":m '>+1<CR>gv=gv", { desc = 'Move Selection Down' })
 vim.keymap.set('v', '<A-k>', ":m '<-2<CR>gv=gv", { desc = 'Move Selection Up' })
-
--- leave terminal input mode without taking Escape away from terminal programs
-vim.keymap.set('t', '<C-Space>', '<C-\\><C-n>', { desc = 'Exit Terminal Mode' })
