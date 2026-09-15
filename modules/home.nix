@@ -61,10 +61,12 @@ in
   # has no other managed shell here.
   programs.zsh = lib.mkIf pkgs.stdenv.isDarwin {
     enable = true;
+    # xdg.enable would otherwise put these under ~/.config/zsh. Keep the
+    # conventional ~/.zshrc and ~/.zprofile instead.
+    dotDir = homeDirectory;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
-    # xdg.enable moves ZDOTDIR to ~/.config/zsh, so a ~/.zprofile is no longer
-    # read. Homebrew manages packages on this host, so keep it on PATH here.
+    # Homebrew manages packages on this host, so keep it on PATH.
     profileExtra = ''
       eval "$(/opt/homebrew/bin/brew shellenv zsh)"
     '';

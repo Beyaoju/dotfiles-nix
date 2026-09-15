@@ -65,6 +65,9 @@ Home Manager links:
 - `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
 - `~/.dotfiles/config/starship.toml` to `~/.config/starship.toml`
 
+Zsh keeps the conventional `~/.zshrc`, `~/.zprofile`, and `~/.zshenv` rather
+than the `~/.config/zsh` location `xdg.enable` would otherwise select.
+
 `~/.dotfiles` is a stable alias for the repository. `./bin/apply` creates it as
 a symbolic link to the current checkout when it does not exist, so the actual
 clone can live anywhere. If that path already points somewhere else, activation
