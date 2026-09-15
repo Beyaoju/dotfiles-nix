@@ -63,6 +63,11 @@ in
     enable = true;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
+    # xdg.enable moves ZDOTDIR to ~/.config/zsh, so a ~/.zprofile is no longer
+    # read. Homebrew manages packages on this host, so keep it on PATH here.
+    profileExtra = ''
+      eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+    '';
     initContent = ''
       bindkey '^f' autosuggest-accept
     '';
