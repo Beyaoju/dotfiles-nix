@@ -64,6 +64,28 @@ Home Manager links:
 - `~/.dotfiles/config/nvim/` to `~/.config/nvim`
 - `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
 - `~/.dotfiles/config/starship.toml` to `~/.config/starship.toml`
+- `~/.dotfiles/config/ghostty/config` to `~/.config/ghostty/config`
+- One of `~/.dotfiles/config/ghostty/{macos,omarchy}.conf` to
+  `~/.config/ghostty/platform.conf`
+
+Ghostty is configured but never installed by this module. macOS gets it from
+the `ghostty` cask in `hosts/macos.nix`; Omarchy keeps the copy its own
+packages provide, so the two hosts can run different Ghostty versions.
+
+That is also why the configuration is split. Ghostty rejects an unknown key
+as a hard error rather than warning about it, so a key one platform's build
+does not recognise would stop the terminal from starting. `config/ghostty/config`
+holds only keys both builds share and ends with `config-file = ?platform.conf`,
+which resolves relative to the file's own directory. `modules/home.nix` links
+exactly one platform file there.
+
+The platform files also settle who owns the colours. macOS pins Catppuccin
+Mocha directly. Omarchy instead includes
+`~/.config/omarchy/current/theme/ghostty.conf`, so the terminal follows
+`omarchy-theme-set` and stays in step with Hyprland and Waybar rather than
+clashing with them after a theme switch. That include is optional, so a
+missing or renamed theme file leaves Ghostty on its built-in colours instead
+of breaking startup.
 
 Zsh keeps the conventional `~/.zshrc`, `~/.zprofile`, and `~/.zshenv` rather
 than the `~/.config/zsh` location `xdg.enable` would otherwise select.
@@ -91,6 +113,10 @@ user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
 │   ├── apply-omarchy
 │   └── lib/common.sh
 ├── config/
+│   ├── ghostty/
+│   │   ├── config
+│   │   ├── macos.conf
+│   │   └── omarchy.conf
 │   ├── herdr/config.toml
 │   ├── nvim/
 │   └── starship.toml

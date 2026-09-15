@@ -1,11 +1,10 @@
-# Ghostty ships Catppuccin as a built-in theme. The name has to match the
-# resource file exactly; the lowercase "catppuccin-mocha" spelling used by
-# other tools does not resolve.
-theme = Catppuccin Mocha
+# Shared Ghostty appearance for both hosts. Ghostty rejects an unknown key as
+# a hard error rather than warning, so anything one platform's build does not
+# understand has to stay out of this file and live in the include below.
 
-# Installed by hosts/macos.nix via fonts.packages = [ pkgs.nerd-fonts.hack ].
-# The "Mono" variant keeps Nerd Font icons single-width, which is what
-# blink.cmp's nerd_font_variant = 'mono' in the Neovim config assumes.
+# Installed by hosts/macos.nix on the Mac and by the Linux block in
+# modules/home.nix on Omarchy. The "Mono" variant keeps Nerd Font icons
+# single-width, which is what blink.cmp's nerd_font_variant = 'mono' assumes.
 font-family = Hack Nerd Font Mono
 font-size = 15
 
@@ -18,6 +17,7 @@ background-blur = 50
 # Ghostty's default; stated here so the intent survives a default change.
 window-show-tab-bar = auto
 
-# macOS equivalent of WezTerm's window_decorations = "RESIZE": drops the
-# titlebar while keeping the window rounded, resizable and native.
-macos-titlebar-style = hidden
+# modules/home.nix links exactly one of config/ghostty/{macos,omarchy}.conf
+# to this path. Relative includes resolve against this file's directory, and
+# "?" keeps Ghostty quiet if the file is ever absent.
+config-file = ?platform.conf
