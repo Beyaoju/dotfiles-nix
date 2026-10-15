@@ -100,6 +100,7 @@ in
       pkgs.nodejs
       pkgs.prettier
       pkgs.ripgrep
+      pkgs.rustup
       pkgs.unzip
     ]
     ++ lib.optionals pkgs.stdenv.isLinux [
