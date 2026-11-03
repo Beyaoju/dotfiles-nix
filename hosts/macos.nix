@@ -45,6 +45,15 @@ in
     primaryUser = username;
     stateVersion = 6;
 
+    defaults.universalaccess = {
+      reduceMotion = true;
+      reduceTransparency = true;
+    };
+    defaults.dock = {
+      launchanim = false;
+      mineffect = "scale";
+    };
+
     defaults.CustomUserPreferences."com.tinycast.app" = {
       "hotkey.togglePalette" = shortcut cmd 49; # space
 
