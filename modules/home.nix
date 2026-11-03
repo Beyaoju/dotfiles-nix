@@ -115,8 +115,14 @@ in
     profileExtra = ''
       eval "$(/opt/homebrew/bin/brew shellenv zsh)"
     '';
+    # Machine-specific settings (work certificates, secrets, tool paths) stay
+    # in untracked local files, so they are kept out of this repository.
+    envExtra = ''
+      [ -f "$HOME/.zshenv.local" ] && source "$HOME/.zshenv.local"
+    '';
     initContent = ''
       bindkey '^f' autosuggest-accept
+      [ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"
     '';
   };
 
