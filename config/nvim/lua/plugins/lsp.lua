@@ -1,4 +1,4 @@
--- `grr` can hide test/spec files, toggled at runtime by <leader>t
+-- `grr` can hide test/spec files, toggled at runtime by <leader>tt
 local hide_tests = true
 
 return {
@@ -58,7 +58,7 @@ return {
         })
       end, { desc = 'Goto References' })
 
-      vim.keymap.set('n', '<leader>t', function()
+      vim.keymap.set('n', '<leader>tt', function()
         hide_tests = not hide_tests
         vim.notify('grr: test/spec files ' .. (hide_tests and 'hidden' or 'shown'))
       end, { desc = 'Toggle test files in References' })

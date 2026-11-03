@@ -48,8 +48,9 @@ return {
       { '<leader>f', function() Snacks.picker.files() end, desc = 'Find Files' },
       { '<leader>s', function() Snacks.picker.grep() end, desc = 'Search Text' },
       { '<leader>b', function() Snacks.picker.buffers() end, desc = 'Buffers' },
-      { '<C-/>', function() Snacks.terminal() end, desc = 'Toggle Terminal', mode = { 'n', 't' } },
-      { '<C-_>', function() Snacks.terminal() end, desc = 'which_key_ignore', mode = { 'n', 't' } },
+      -- terminal toggles (<C-/>, <C-_>, <leader>tm) live in lua/keys.lua:
+      -- they share state with the jest runners so one key toggles whichever
+      -- terminal was last used.
 
       { '<leader>gg', function() Snacks.lazygit() end, desc = 'LazyGit' },
       { '<leader>gb', function() Snacks.picker.git_log_line() end, desc = 'Git Blame Line' },
