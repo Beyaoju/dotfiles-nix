@@ -32,9 +32,7 @@
 
   users.users.${username}.home = "/Users/${username}";
   fonts.packages = [
-    pkgs.fira-code
-    pkgs.maple-mono.truetype
     pkgs.nerd-fonts.hack
-    pkgs.nerd-fonts.symbols-only
+    pkgs.nerd-fonts.jetbrains-mono
   ];
 }

@@ -2,15 +2,12 @@
 # a hard error rather than warning, so anything one platform's build does not
 # understand has to stay out of this file and live in the include below.
 
-# LazyVim's look: Fira Code for text, Maple Mono for italics, and Nerd Font
-# icons as a fallback. Installed by hosts/macos.nix on the Mac and by the
-# Linux block in modules/home.nix on Omarchy. The "Mono" symbols variant keeps
-# icons single-width, which is what blink.cmp's nerd_font_variant = 'mono'
-# assumes.
-font-family = Fira Code
-font-family = Symbols Nerd Font Mono
-font-family-italic = Maple Mono
-font-family-bold-italic = Maple Mono
+# Omarchy's terminal font, so both hosts draw the same joined symbols (=== as
+# one triple bar, != as a crossed equals). This is the exact family name
+# Omarchy's own configs use, so the line resolves there from Omarchy's
+# ttf-jetbrains-mono-nerd-basic; hosts/macos.nix installs it on the Mac. Being
+# a Nerd Font build, it carries the icons itself and needs no fallback.
+font-family = JetBrainsMono Nerd Font
 font-size = 20
 
 # Blur only reads as blur while the background is translucent, so these two
