@@ -31,5 +31,10 @@
   };
 
   users.users.${username}.home = "/Users/${username}";
-  fonts.packages = [ pkgs.nerd-fonts.hack ];
+  fonts.packages = [
+    pkgs.fira-code
+    pkgs.maple-mono.truetype
+    pkgs.nerd-fonts.hack
+    pkgs.nerd-fonts.symbols-only
+  ];
 }
