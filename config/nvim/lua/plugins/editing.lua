@@ -1,5 +1,6 @@
 return {
   { 'tpope/vim-surround', lazy = false },
+  { 'windwp/nvim-autopairs', event = 'InsertEnter', opts = {} },
   {
     'stevearc/conform.nvim',
     lazy = false,
