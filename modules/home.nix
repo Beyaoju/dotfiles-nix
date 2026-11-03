@@ -10,6 +10,51 @@ let
   inherit (pkgs.stdenv.hostPlatform) system;
   homeDirectory = if pkgs.stdenv.isDarwin then "/Users/${username}" else "/home/${username}";
   dotfiles = "${homeDirectory}/.dotfiles";
+
+  # nvim-treesitter's `main` branch installs grammars by downloading GitHub
+  # source tarballs, which managed networks block, so Nix builds the plugin,
+  # its grammars, and their queries instead. Grammars update with nixpkgs.
+  treesitter = pkgs.vimPlugins.nvim-treesitter;
+  treesitterLanguages = [
+    "bash"
+    "css"
+    "diff"
+    "dockerfile"
+    "gitcommit"
+    "go"
+    "html"
+    "javascript"
+    "jsdoc"
+    "json"
+    "lua"
+    "luadoc"
+    "markdown"
+    "markdown_inline"
+    "nix"
+    "prisma"
+    "query"
+    "regex"
+    "toml"
+    "tsx"
+    "typescript"
+    "vim"
+    "vimdoc"
+    "yaml"
+  ];
+  # tsx highlighting, for example, inherits from the typescript, jsx, and ecma
+  # queries, so each language pulls in the queries it builds on
+  treesitterQueries =
+    lang:
+    [ treesitter.queries.${lang} ]
+    ++ lib.concatMap treesitterQueries (treesitter.queries.${lang}.requires or [ ]);
+  treesitterBundle = pkgs.symlinkJoin {
+    name = "nvim-treesitter-bundle";
+    paths = [
+      treesitter
+    ]
+    ++ map (lang: treesitter.parsers.${lang}) treesitterLanguages
+    ++ lib.unique (lib.concatMap treesitterQueries treesitterLanguages);
+  };
 in
 {
   home = {
@@ -76,6 +121,8 @@ in
   };
 
   xdg.enable = true;
+  # loaded by lazy.nvim as a local plugin, see config/nvim/lua/plugins/treesitter.lua
+  xdg.dataFile."nvim/nix/nvim-treesitter".source = treesitterBundle;
 
   home.file = {
     ".config/nvim".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/nvim";
