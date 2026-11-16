@@ -10,7 +10,7 @@ vim.keymap.set('n', '<C-d>', '<C-d>zz', { desc = 'Scroll Down and Center' })
 vim.keymap.set('n', '<C-u>', '<C-u>zz', { desc = 'Scroll Up and Center' })
 
 -- pasting over a selection no longer clobbers your clipboard
-vim.cmd([[ xnoremap <expr> p 'pgv"'.v:register.'y' ]])
+vim.keymap.set('x', 'p', 'P', { desc = 'Paste Without Yanking' })
 
 -- move lines up/down (like Alt+Arrow in VSCode)
 vim.keymap.set('n', '<A-j>', ':m .+1<CR>==', { desc = 'Move Line Down' })
