@@ -10,7 +10,6 @@ o.clipboard = 'unnamedplus'    -- share the system clipboard
 o.scrolloff = 16               -- keep cursor away from the screen edge
 o.undofile = true              -- persistent undo across sessions
 o.mouse = ''                   -- no mouse in nvim; also lets Herdr keep host mouse capture off so Escape isn't swallowed
-o.autoread = true              -- reload files changed by external tools
 
 local autosave_group = vim.api.nvim_create_augroup('autosave', { clear = true })
 
@@ -52,7 +51,5 @@ vim.diagnostic.config({
     spacing = 2,
     source = 'if_many',
   },
-  underline = true,
-  signs = true,
   severity_sort = true,
 })

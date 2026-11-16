@@ -41,7 +41,6 @@ return {
       explorer = { enabled = true },
       notifier = { enabled = true },
       input = { enabled = true },
-      lazygit = {},
     },
     keys = {
       { '<leader>e', function() Snacks.explorer() end, desc = 'File Explorer' },

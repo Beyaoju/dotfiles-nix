@@ -1,5 +1,4 @@
 -- clear search highlights by pressing Escape
--- vim.keymap.set('n', '<Esc>', ':w<CR>', { desc = 'Save' }) -- previous: save by pressing Escape
 vim.keymap.set('n', '<Esc>', ':nohlsearch<CR>:w<CR>', { desc = 'Clear Search Highlight and Save' })
 -- select all
 vim.keymap.set('n', '<C-a>', 'ggVG', { desc = 'Select All' })

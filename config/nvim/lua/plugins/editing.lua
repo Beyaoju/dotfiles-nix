@@ -1,9 +1,8 @@
 return {
-  { 'tpope/vim-surround', lazy = false },
+  { 'tpope/vim-surround' },
   { 'windwp/nvim-autopairs', event = 'InsertEnter', opts = {} },
   {
     'stevearc/conform.nvim',
-    lazy = false,
     opts = {
       formatters_by_ft = {
         javascript = { 'prettier' },

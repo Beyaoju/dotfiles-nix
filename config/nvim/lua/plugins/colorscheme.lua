@@ -14,11 +14,6 @@ return {
         flavour = 'mocha',
         transparent_background = transparent,
         no_italic = true,
-        integrations = {
-          snacks = {
-            enabled = true,
-          },
-        },
       })
 
       vim.cmd('colorscheme catppuccin')

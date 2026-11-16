@@ -86,7 +86,6 @@ return {
         'vtsls',
         'yamlls',
       },
-      automatic_enable = true, -- already the default; kept explicit
     },
   },
   {
@@ -94,12 +93,7 @@ return {
     'saghen/blink.cmp',
     version = '*',
     opts = {
-      keymap = {
-        preset = 'default',
-        ['<CR>'] = { 'accept', 'fallback' },
-      },
-      appearance = { nerd_font_variant = 'mono' },
-      sources = { default = { 'lsp', 'path', 'buffer', 'snippets' } },
+      keymap = { ['<CR>'] = { 'accept', 'fallback' } },
       completion = { documentation = { auto_show = true } },
     },
   },
