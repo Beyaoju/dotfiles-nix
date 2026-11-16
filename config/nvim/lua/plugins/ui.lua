@@ -16,8 +16,14 @@ return {
   },
   {
     'folke/which-key.nvim',
-    lazy = false,
-    config = true, -- popup that shows what my leader keys do
+    event = 'VeryLazy',
+    opts = { -- popup that shows what my leader keys do
+      spec = {
+        { '<leader>g', group = 'git' },
+        { '<leader>m', group = 'noice' },
+        { '<leader>t', group = 'test/terminal' },
+      },
+    },
   },
   {
     'folke/noice.nvim',
@@ -53,7 +59,6 @@ return {
     -- LazyVim puts these under <leader>sn, but <leader>s is Snacks grep here,
     -- so the prefix would stall every search by 'timeoutlen'. <leader>m is free.
     keys = {
-      { '<leader>m', '', desc = '+noice' },
       { '<S-Enter>', function() require('noice').redirect(vim.fn.getcmdline()) end, mode = 'c', desc = 'Redirect Cmdline' },
       { '<leader>ml', function() require('noice').cmd('last') end, desc = 'Noice Last Message' },
       { '<leader>mh', function() require('noice').cmd('history') end, desc = 'Noice History' },
