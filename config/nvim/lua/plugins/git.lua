@@ -2,6 +2,9 @@
 return {
   {
     'lewis6991/gitsigns.nvim',
+    -- `keys` alone would make lazy.nvim hold the gutter signs back until one of
+    -- the blame keys is pressed
+    event = { 'BufReadPre', 'BufNewFile' },
     opts = {
       current_line_blame_opts = {
         delay = 300,
