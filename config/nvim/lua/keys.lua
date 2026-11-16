@@ -70,7 +70,8 @@ end
 
 vim.keymap.set({ 'n', 't' }, '<C-/>', toggle_terminal, { desc = 'Toggle Terminal' })
 vim.keymap.set({ 'n', 't' }, '<C-_>', toggle_terminal, { desc = 'Toggle Terminal' })
-vim.keymap.set({ 'n', 't' }, '<leader>tm', toggle_terminal, { desc = 'Toggle Terminal' })
+-- normal mode only: in terminal mode, typing "cd tmp" would hit <leader>tm
+vim.keymap.set('n', '<leader>tm', toggle_terminal, { desc = 'Toggle Terminal' })
 
 vim.keymap.set('n', '<leader>tf', function()
   local file = vim.fn.expand('%:p')
