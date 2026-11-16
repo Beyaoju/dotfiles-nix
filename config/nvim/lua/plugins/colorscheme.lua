@@ -14,17 +14,21 @@ return {
         flavour = 'mocha',
         transparent_background = transparent,
         no_italic = true,
+        lsp_styles = {
+          underlines = {
+            errors = { 'undercurl' },
+            warnings = { 'undercurl' },
+            information = { 'undercurl' },
+            hints = { 'undercurl' },
+          },
+        },
+        custom_highlights = function(colors)
+          -- Make the dimmed directory path in the Snacks picker readable
+          return { SnacksPickerDir = { fg = colors.overlay0 } }
+        end,
       })
 
       vim.cmd('colorscheme catppuccin')
-
-      -- Make the dimmed directory path in the Snacks picker readable
-      local palette = require('catppuccin.palettes').get_palette('mocha')
-      vim.api.nvim_set_hl(0, 'SnacksPickerDir', { fg = palette.overlay0 })
-      vim.api.nvim_set_hl(0, 'DiagnosticUnderlineError', { undercurl = true, sp = palette.red })
-      vim.api.nvim_set_hl(0, 'DiagnosticUnderlineWarn', { undercurl = true, sp = palette.yellow })
-      vim.api.nvim_set_hl(0, 'DiagnosticUnderlineInfo', { undercurl = true, sp = palette.blue })
-      vim.api.nvim_set_hl(0, 'DiagnosticUnderlineHint', { undercurl = true, sp = palette.teal })
     end,
   },
 }
