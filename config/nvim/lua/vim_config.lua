@@ -12,28 +12,39 @@ o.undofile = true              -- persistent undo across sessions
 o.mouse = ''                   -- no mouse in nvim; also lets Herdr keep host mouse capture off so Escape isn't swallowed
 o.signcolumn = 'yes'           -- git signs and diagnostics don't shift the text when they appear
 
+-- the dashboard, explorer, terminals and :enew scratch buffers have no file
+-- to write, so saving them only errors
+local function has_unsaved_file(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return false
+  end
+
+  local buffer = vim.bo[buf]
+  local is_file = buffer.buftype == '' and vim.api.nvim_buf_get_name(buf) ~= ''
+  return is_file and buffer.modified and buffer.modifiable and not buffer.readonly
+end
+
 local autosave_group = vim.api.nvim_create_augroup('autosave', { clear = true })
 
 vim.api.nvim_create_autocmd({ 'InsertLeave', 'BufLeave', 'FocusLost' }, {
   group = autosave_group,
   callback = function(args)
-    local buf = args.buf
-
-    if not vim.api.nvim_buf_is_valid(buf) then
-      return
-    end
-
-    local buffer = vim.bo[buf]
-    local is_file = buffer.buftype == '' and vim.api.nvim_buf_get_name(buf) ~= ''
-
-    if is_file and buffer.modified and buffer.modifiable and not buffer.readonly then
-      vim.api.nvim_buf_call(buf, function()
+    if has_unsaved_file(args.buf) then
+      vim.api.nvim_buf_call(args.buf, function()
         vim.cmd('silent update')
       end)
     end
   end,
   desc = 'Auto-save changed files',
 })
+
+-- normal-mode edits fire none of the events above, so Escape saves as well
+vim.keymap.set('n', '<Esc>', function()
+  vim.cmd('nohlsearch')
+  if has_unsaved_file(0) then
+    vim.cmd('update')
+  end
+end, { desc = 'Clear Search Highlight and Save' })
 
 vim.api.nvim_create_autocmd({ 'FocusGained', 'BufEnter' }, {
   command = 'checktime',

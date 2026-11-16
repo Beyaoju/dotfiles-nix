@@ -1,5 +1,5 @@
--- clear search highlights by pressing Escape
-vim.keymap.set('n', '<Esc>', ':nohlsearch<CR>:w<CR>', { desc = 'Clear Search Highlight and Save' })
+-- <Esc> saves, so it lives with the autosave logic in vim_config.lua
+
 -- select all
 vim.keymap.set('n', '<C-a>', 'ggVG', { desc = 'Select All' })
 vim.keymap.set('n', '<leader>n', '<cmd>enew<cr>', { desc = 'New Buffer' })
