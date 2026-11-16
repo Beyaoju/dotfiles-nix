@@ -3,7 +3,8 @@
 -- select all
 vim.keymap.set('n', '<C-a>', 'ggVG', { desc = 'Select All' })
 vim.keymap.set('n', '<leader>n', '<cmd>enew<cr>', { desc = 'New Buffer' })
-vim.keymap.set('n', '<leader>x', '<cmd>bd<cr>', { desc = 'Close Buffer' })
+-- Snacks.bufdelete keeps the window layout; :bd would close the window too
+vim.keymap.set('n', '<leader>x', function() Snacks.bufdelete() end, { desc = 'Close Buffer' })
 
 -- keep the cursor centered while scrolling half a page
 vim.keymap.set('n', '<C-d>', '<C-d>zz', { desc = 'Scroll Down and Center' })
