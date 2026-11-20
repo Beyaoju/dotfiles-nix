@@ -364,8 +364,8 @@ modules/home.nix
 | `macos` | `aarch64-darwin` | `dot apply` |
 | `omarchy` | `x86_64-linux` | `dot apply` |
 
-- **Host identities** are declared separately in `flake.nix`: `austinb` for
-  macOS and `beyaoju` for Omarchy.
+- **Host identities** are declared separately in `flake.nix`: `beyaoju` on both
+  macOS and Omarchy.
 - **Out-of-store links** point each managed path into the repository, so
   editing either path edits the repository directly. Config-only changes take
   effect without a Home Manager switch. Package and system changes still
