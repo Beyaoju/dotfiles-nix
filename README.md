@@ -21,20 +21,22 @@ flake.nix
     └── modules/home.nix
 
 modules/home.nix
-├── shared packages
+├── shared packages, including the dot command
 ├── Neovim
 ├── Herdr
-└── shared config files
+├── shared config files
+└── agent skills
 ```
 
 | Output | Platform | Activation |
 | --- | --- | --- |
-| `macos` | `aarch64-darwin` | `./bin/apply` |
-| `omarchy` | `x86_64-linux` | `./bin/apply` |
+| `macos` | `aarch64-darwin` | `dot apply` |
+| `omarchy` | `x86_64-linux` | `dot apply` |
 
 Host identities are declared separately in `flake.nix`: `austinb` for macOS
-and `beyaoju` for Omarchy. The apply scripts verify the current platform and,
-on Omarchy, the current username before changing anything.
+and `beyaoju` for Omarchy. `dot apply` hands off to `bin/apply-macos` or
+`bin/apply-omarchy`, and those scripts verify the current platform and, on
+Omarchy, the current username before changing anything.
 
 ## Managed state
 
@@ -47,6 +49,7 @@ Shared Home Manager installs:
 - Download tools required by `lazy.nvim` and Mason
 - Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
 - The Rex CLI on `PATH` on macOS
+- A `dot` command that runs `~/.dotfiles/bin/dot`
 
 On macOS, nix-homebrew installs or adopts Homebrew, and nix-darwin declares the
 brews and casks that should stay consistent across machines. Homebrew is a
@@ -69,6 +72,8 @@ Home Manager links:
 - `~/.dotfiles/config/ghostty/config` to `~/.config/ghostty/config`
 - One of `~/.dotfiles/config/ghostty/{macos,omarchy}.conf` to
   `~/.config/ghostty/platform.conf`
+- Each `~/.dotfiles/agents/skills/<name>/` to both `~/.agents/skills/<name>`
+  and `~/.claude/skills/<name>`
 
 Ghostty is configured but never installed by this module. macOS gets it from
 the `ghostty` cask in `hosts/macos.nix`; Omarchy keeps the copy its own
@@ -92,8 +97,8 @@ of breaking startup.
 Zsh keeps the conventional `~/.zshrc`, `~/.zprofile`, and `~/.zshenv` rather
 than the `~/.config/zsh` location `xdg.enable` would otherwise select.
 
-`~/.dotfiles` is a stable alias for the repository. `./bin/apply` creates it as
-a symbolic link to the current checkout when it does not exist, so the actual
+`~/.dotfiles` is a stable alias for the repository. `./bin/dot apply` creates it
+as a symbolic link to the current checkout when it does not exist, so the actual
 clone can live anywhere. If that path already points somewhere else, activation
 stops with an error rather than replacing it.
 
@@ -117,8 +122,10 @@ user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
 
 ```text
 .
+├── agents/skills/
+│   └── <name>/SKILL.md
 ├── bin/
-│   ├── apply
+│   ├── dot
 │   ├── apply-macos
 │   ├── apply-omarchy
 │   └── lib/common.sh
@@ -136,7 +143,9 @@ user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
 │   └── omarchy.nix
 ├── modules/home.nix
 ├── flake.nix
-└── flake.lock
+├── flake.lock
+├── AGENTS.md
+└── CLAUDE.md
 ```
 
 These are out-of-store links, so editing either path edits the repository
@@ -200,24 +209,26 @@ Nothing under `/etc` or `~/.config` changes during these checks.
 
 ### 3. Apply the configuration
 
-The apply script builds as your user, then requests administrator access only
+`dot apply` builds as your user, then requests administrator access only
 to update the system profile and activate the already built closure. Keeping
 network fetches outside the administrator phase also preserves system-managed
-certificate trust:
+certificate trust. `dot` is not on `PATH` yet, so run it from the clone:
 
 ```sh
-./bin/apply
+./bin/dot apply
 ```
 
 Home Manager uses the backup suffix `hm-backup` during activation. If an
 unmanaged destination already exists, it is preserved instead of silently
-overwritten.
+overwritten. The agent skill links replace an existing symbolic link instead,
+as [Agent skills](#agent-skills) explains.
+
+Activation installs the `dot` command. Open a new shell to pick it up.
 
 ### 4. Apply later macOS changes
 
 ```sh
-cd ~/.dotfiles
-./bin/apply
+dot apply
 ```
 
 ## Omarchy setup
@@ -232,7 +243,7 @@ git clone <repo-url> ~/src/dotfiles
 cd ~/src/dotfiles
 ```
 
-The apply script expects the current Omarchy user to be `beyaoju`, matching the
+`dot apply` expects the current Omarchy user to be `beyaoju`, matching the
 declaration in `flake.nix`.
 
 ### 2. Optionally evaluate without activating
@@ -246,21 +257,55 @@ nix flake check --all-systems --no-build
 Run the same command used on macOS:
 
 ```sh
-./bin/apply
+./bin/dot apply
 ```
 
-The script verifies Linux and the `beyaoju` account, creates the stable
+The command verifies Linux and the `beyaoju` account, creates the stable
 `~/.dotfiles` alias, builds the pinned Home Manager generation, preserves
 colliding files with the suffix `hm-backup`, and activates it. The first build
 can take time because Herdr is built from its pinned source. The shared module
-also installs the `home-manager` command into the user profile.
+also installs the `home-manager` and `dot` commands into the user profile.
 
 ### 4. Apply later Omarchy changes
 
 ```sh
-cd ~/.dotfiles
-./bin/apply
+dot apply
 ```
+
+## The `dot` command
+
+`bin/dot` is the one entry point for applying, updating, and checking this
+configuration on either host. Home Manager installs a small `dot` wrapper that
+runs `~/.dotfiles/bin/dot`, so the command acts on the checkout that
+`~/.dotfiles` points to. The wrapper runs the repository copy rather than a copy
+in the Nix store, so an edit to `bin/dot` takes effect without an apply, the
+same as the config files. Before the first activation, run it from the clone
+as `./bin/dot`.
+
+| Command | What it does |
+| --- | --- |
+| `dot apply` | Builds and activates this host's configuration through `bin/apply-macos` or `bin/apply-omarchy`. |
+| `dot update` | Runs `git pull --ff-only`, then `dot apply`. |
+| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, then `nix flake check --all-systems --no-build`. It changes nothing. |
+| `dot doctor` | Compares the live environment with the repository. It exits 1 if any check fails. |
+| `dot edit` | Opens the repository in `$EDITOR`, or in `nvim` when `$EDITOR` is unset. |
+| `dot help` | Prints usage. `dot` with no arguments does the same. |
+
+`dot update` pulls with `--ff-only` so it never creates a merge commit. If the
+local branch has diverged from its upstream, the pull stops and nothing is
+applied until you resolve it.
+
+`dot doctor` runs five checks:
+
+1. `~/.dotfiles` resolves to this repository.
+2. Every link that the active Home Manager generation manages is in place and
+   resolves.
+3. The tool checks in [Verification](#verification) pass.
+4. No command that Home Manager installs is shadowed by an earlier `PATH`
+   entry, such as a Homebrew `starship`. This check warns instead of failing.
+5. Each skill in `agents/skills/` has a `SKILL.md`, is tracked by git, and is
+   linked by the active generation. A missing `SKILL.md` fails. An untracked
+   or unlinked skill warns.
 
 ## Daily workflow
 
@@ -273,21 +318,29 @@ nvim config/herdr/config.toml
 git diff
 ```
 
-Format and evaluate the Nix configuration:
+Check formatting and evaluate the Nix configuration:
+
+```sh
+dot check
+```
+
+`dot check` runs `nix fmt -- --check` on every tracked `.nix` file, then
+`nix flake check --all-systems --no-build`. It only reports. To rewrite the
+files it flags, run the formatter directly:
 
 ```sh
 nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix
-nix flake check --all-systems --no-build
 ```
 
 Apply on either machine:
 
 ```sh
-./bin/apply
+dot apply
 ```
 
 For package or module changes, commit only after the relevant host activates
-successfully. Config-only changes do not require activation:
+successfully and `dot doctor` passes. Config-only changes do not require
+activation:
 
 ```sh
 git add .
@@ -309,6 +362,58 @@ Run `:Lazy update`, close Neovim, review `config/nvim/lazy-lock.json`, and
 commit the intentional revision changes. No Home Manager activation is needed
 for the updated lockfile.
 
+## Agent skills
+
+Skills authored in this repository live in `agents/skills/<name>/`, one
+directory per skill, each with a `SKILL.md`. `modules/home.nix` reads that
+directory with `builtins.readDir` and links every skill it finds into two
+places:
+
+- `~/.agents/skills/<name>`, the shared location that Codex, OpenCode, and
+  other agents read
+- `~/.claude/skills/<name>`, which Claude Code reads
+
+Both are out-of-store links, so an edit to a `SKILL.md` takes effect at once.
+Adding or removing a skill changes the set of links, and that takes a
+`dot apply`.
+
+The skill links set `force = true`. Home Manager moves an unmanaged file or
+directory aside with the `hm-backup` suffix, but it stops activation rather
+than replace a symbolic link it did not create. Both directories already held
+hand-made links to these skills, so without `force` the first activation would
+fail on them.
+
+Skills that a tool installs and updates itself stay local and untracked.
+Examples are the `plannotator` skills, `visual-explainer`, `rex` from
+`rex skill setup`, and the `twg` skills. Their tools rewrite them on update, so
+a tracked copy would drift from the tool's version. They sit beside the
+managed links in the same two directories, and Home Manager leaves them alone.
+
+A flake sees only files that git knows about. Nix evaluates this flake from the
+tracked files, so `builtins.readDir` never sees an untracked skill directory,
+and `dot apply` will not link it. Stage the directory with `git add` before you
+apply. It does not need to be committed. `dot doctor` warns about a skill that
+git does not track.
+
+### Add a skill
+
+Write the skill, stage it, apply, and confirm both links:
+
+```sh
+mkdir -p ~/.dotfiles/agents/skills/<name>
+nvim ~/.dotfiles/agents/skills/<name>/SKILL.md
+git -C ~/.dotfiles add agents/skills/<name>
+dot apply
+dot doctor
+```
+
+To remove a skill, run `git -C ~/.dotfiles rm -r agents/skills/<name>`, then
+`dot apply`. Home Manager removes both links.
+
+`AGENTS.md` is separate from the skills. It tells an agent how to work on this
+repository, and `CLAUDE.md` imports it for Claude Code with a single
+`@AGENTS.md` line.
+
 ## Updating pinned inputs
 
 Update all inputs explicitly, inspect the lockfile, build, and activate:
@@ -317,7 +422,7 @@ Update all inputs explicitly, inspect the lockfile, build, and activate:
 cd ~/.dotfiles
 nix flake update
 git diff -- flake.lock
-nix flake check --all-systems --no-build
+dot check
 ```
 
 Update only the Omarchy Herdr input after changing its release tag in
@@ -335,8 +440,16 @@ than an existing Mac. Automatic upgrades remain disabled.
 
 ## Verification
 
-After activation, verify that the Nix profile owns the programs and the managed
-configuration matches the active generation:
+After activation, run `dot doctor`. It confirms that the managed links match
+the active generation, that each tool accepts its configuration, and that no
+earlier `PATH` entry shadows a Home Manager command:
+
+```sh
+dot doctor
+```
+
+The commands below are the manual form of those checks. `dot doctor` runs
+`nvim --headless '+qa'` and `herdr config check` itself:
 
 ```sh
 command -v nvim
@@ -351,7 +464,8 @@ should resolve through the Nix user profile. Remove a duplicate Homebrew
 Neovim only after the Nix-managed version passes these checks.
 
 On macOS, once Rex.app is installed, `rex` should resolve inside its server
-bundle and read its config through the managed link:
+bundle and read its config through the managed link. `dot doctor` runs
+`rex config check` there, or warns when `rex` is not on `PATH`:
 
 ```sh
 command -v rex
@@ -377,8 +491,8 @@ If activation reports a file collision, inspect the destination and any
 adjacent `hm-backup` file before proceeding. Do not delete Herdr runtime files
 when resolving a collision. Its managed boundary is only `config.toml`.
 
-If `./bin/apply` reports that `~/.dotfiles` points somewhere else, inspect it
-before changing anything:
+If `./bin/dot apply` reports that `~/.dotfiles` points somewhere else, inspect
+it before changing anything:
 
 ```sh
 ls -ld ~/.dotfiles
@@ -394,3 +508,7 @@ The macOS layout, nix-homebrew integration, and out-of-store linking approach
 were informed by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 This repository keeps a separate Omarchy host and shared Home Manager module so
 the same authored configuration works across both operating systems.
+
+The `dot` command and the shared agent skills directory were informed by
+[dmmulroy/.dotfiles](https://github.com/dmmulroy/.dotfiles), adapted here to a
+Nix flake and Home Manager links.

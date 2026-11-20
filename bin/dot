@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# shellcheck source=lib/common.sh
+source "$repo_dir/bin/lib/common.sh"
+
+# The active Home Manager generation, at the same path on both hosts.
+gen="$HOME/.local/state/home-manager/gcroots/current-home"
+
+usage() {
+  cat <<'EOF'
+Usage: dot <command> [args]
+
+Commands:
+  apply    Build and activate this host's configuration
+  update   Pull the repository (fast-forward only), then apply
+  check    Check Nix formatting and evaluate both hosts without building
+  doctor   Report broken links, failing tool configs, shadowed commands,
+           and unlinked agent skills
+  edit     Open the repository in $EDITOR (default nvim)
+  help     Show this message
+EOF
+}
+
+cmd_apply() {
+  case "$(uname -s)" in
+    Darwin)
+      exec "$repo_dir/bin/apply-macos" "$@"
+      ;;
+    Linux)
+      exec "$repo_dir/bin/apply-omarchy" "$@"
+      ;;
+    *)
+      printf 'Unsupported operating system: %s\n' "$(uname -s)" >&2
+      exit 1
+      ;;
+  esac
+}
+
+cmd_update() {
+  git -C "$repo_dir" pull --ff-only
+  # Run the freshly pulled script, in case the pull changed it.
+  exec "$repo_dir/bin/dot" apply "$@"
+}
+
+cmd_check() {
+  local nix_files=()
+  local file
+
+  require_nix
+  cd "$repo_dir"
+
+  while IFS= read -r file; do
+    nix_files+=("$file")
+  done < <(git ls-files '*.nix')
+
+  nix fmt -- --check "${nix_files[@]}"
+  nix flake check --all-systems --no-build
+}
+
+cmd_edit() {
+  cd "$repo_dir" && exec "${EDITOR:-nvim}" .
+}
+
+ok_count=0
+warn_count=0
+fail_count=0
+
+ok() {
+  ok_count=$((ok_count + 1))
+  printf 'ok   %s\n' "$1"
+}
+
+warn() {
+  warn_count=$((warn_count + 1))
+  printf 'warn %s\n' "$1"
+}
+
+fail() {
+  fail_count=$((fail_count + 1))
+  printf 'fail %s\n' "$1"
+}
+
+check_repo_link() {
+  local linked_dir
+
+  if linked_dir=$(cd -- "$HOME/.dotfiles" 2>/dev/null && pwd -P) &&
+    [[ "$linked_dir" == "$repo_dir" ]]; then
+    ok "repo link: ~/.dotfiles resolves to $repo_dir"
+  else
+    fail "repo link: ~/.dotfiles does not resolve to $repo_dir"
+  fi
+}
+
+check_managed_links() {
+  local files=$1
+  local source rel target
+  local total=0
+  local good=0
+
+  if [[ -z "$files" ]]; then
+    fail "managed links: no active Home Manager generation; run dot apply"
+    return
+  fi
+
+  while IFS= read -r source; do
+    rel=${source#"$files"/}
+    target="$HOME/$rel"
+    total=$((total + 1))
+
+    if [[ ! -L "$target" || "$(readlink "$target")" != "$files/$rel" ]]; then
+      fail "managed link replaced or missing: $target"
+    elif [[ ! -e "$target" ]]; then
+      fail "managed link broken: $target"
+    else
+      good=$((good + 1))
+    fi
+  done < <(find "$files" \( -type f -o -type l \))
+
+  if [[ "$good" -gt 0 ]]; then
+    ok "managed links: $good of $total match the active generation"
+  fi
+}
+
+check_command() {
+  local label=$1
+  shift
+
+  if ! command -v "$1" >/dev/null 2>&1; then
+    fail "$label: $1 is not on PATH"
+  elif "$@" </dev/null >/dev/null 2>&1; then
+    ok "$label passed"
+  else
+    fail "$label failed"
+  fi
+}
+
+check_verification_commands() {
+  check_command "nvim --headless '+qa'" nvim --headless '+qa'
+  check_command "herdr config check" herdr config check
+
+  if [[ "$(uname -s)" == Darwin ]]; then
+    if command -v rex >/dev/null 2>&1; then
+      check_command "rex config check" rex config check
+    else
+      warn "rex config check skipped: rex is not on PATH"
+    fi
+  fi
+}
+
+check_shadowed_commands() {
+  local entry name found expected actual
+  local total=0
+  local shadowed=""
+  local missing=""
+  local message=""
+
+  for entry in "$gen/home-path/bin"/*; do
+    [[ -x "$entry" ]] || continue
+    name=${entry##*/}
+    total=$((total + 1))
+    expected=$(readlink -f "$entry") || expected=$entry
+
+    # type -P searches PATH only, so a shell builtin of the same name is not
+    # mistaken for the winner.
+    if found=$(type -P "$name"); then
+      actual=$(readlink -f "$found") || actual=$found
+      if [[ "$actual" != "$expected" ]]; then
+        shadowed="$shadowed, $name by $found"
+      fi
+    else
+      missing="$missing, $name"
+    fi
+  done
+
+  if [[ -z "$shadowed" && -z "$missing" ]]; then
+    ok "commands: all $total from the active generation win on PATH"
+    return
+  fi
+
+  if [[ -n "$shadowed" ]]; then
+    message="shadowed commands: ${shadowed#, }"
+  fi
+  if [[ -n "$missing" ]]; then
+    message="${message:+$message; }not on PATH: ${missing#, }"
+  fi
+  warn "$message"
+}
+
+check_agent_skills() {
+  local files=$1
+  local skill_dir name links clean
+  local total=0
+  local good=0
+
+  for skill_dir in "$repo_dir"/agents/skills/*/; do
+    [[ -d "$skill_dir" ]] || continue
+    name=$(basename -- "$skill_dir")
+    total=$((total + 1))
+    clean=true
+
+    if [[ ! -f "$skill_dir/SKILL.md" ]]; then
+      fail "skill $name: no SKILL.md"
+      continue
+    fi
+
+    if ! git -C "$repo_dir" ls-files --error-unmatch "agents/skills/$name/SKILL.md" \
+      >/dev/null 2>&1; then
+      warn "skill $name: not tracked by git, so the flake cannot see it"
+      clean=false
+    fi
+
+    links=""
+    if [[ -n "$files" ]]; then
+      links=$(find "$files" -type l -path "*/skills/$name")
+    fi
+    if [[ -z "$links" ]]; then
+      warn "skill $name: not in the active generation; run dot apply"
+      clean=false
+    fi
+
+    if [[ "$clean" == true ]]; then
+      good=$((good + 1))
+    fi
+  done
+
+  if [[ "$good" -gt 0 ]]; then
+    ok "agent skills: $good of $total tracked and in the active generation"
+  fi
+}
+
+cmd_doctor() {
+  local files=""
+
+  if [[ -e "$gen" ]]; then
+    files=$(readlink -f "$gen/home-files")
+  fi
+
+  check_repo_link
+  check_managed_links "$files"
+  check_verification_commands
+  if [[ -n "$files" ]]; then
+    check_shadowed_commands
+  fi
+  check_agent_skills "$files"
+
+  printf '\ndoctor: %d ok, %d warn, %d fail\n' "$ok_count" "$warn_count" "$fail_count"
+  [[ "$fail_count" -eq 0 ]]
+}
+
+main() {
+  local command=${1:-}
+
+  if [[ $# -gt 0 ]]; then
+    shift
+  fi
+
+  case "$command" in
+    apply)
+      cmd_apply "$@"
+      ;;
+    update)
+      cmd_update "$@"
+      ;;
+    check)
+      cmd_check
+      ;;
+    doctor)
+      cmd_doctor
+      ;;
+    edit)
+      cmd_edit
+      ;;
+    "" | help | -h | --help)
+      usage
+      ;;
+    *)
+      printf 'Unknown command: %s\n\n' "$command" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+}
+
+main "$@"

@@ -55,6 +55,31 @@ let
     ++ map (lang: treesitter.parsers.${lang}) treesitterLanguages
     ++ lib.unique (lib.concatMap treesitterQueries treesitterLanguages);
   };
+
+  # Only skills authored here are linked. Skills that tools install themselves
+  # (plannotator, visual-explainer, rex, twg) stay local and are not tracked.
+  agentSkills = lib.attrNames (
+    lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../agents/skills)
+  );
+  agentSkillDirs = [
+    ".agents/skills"
+    ".claude/skills"
+  ];
+  agentSkillLinks = lib.listToAttrs (
+    lib.concatMap (
+      dir:
+      map (
+        name:
+        lib.nameValuePair "${dir}/${name}" {
+          source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/agents/skills/${name}";
+          # Home Manager backs up existing files but refuses to replace a
+          # symlink it does not own, and both directories already hold such
+          # links at these names.
+          force = true;
+        }
+      ) agentSkills
+    ) agentSkillDirs
+  );
 in
 {
   home = {
@@ -63,6 +88,8 @@ in
 
     packages = [
       inputs.home-manager.packages.${system}.home-manager
+      # Runs the checkout's script directly, so edits to it need no rebuild.
+      (pkgs.writeShellScriptBin "dot" ''exec "${dotfiles}/bin/dot" "$@"'')
       pkgs.curl
       pkgs.fd
       pkgs.fzf
@@ -158,5 +185,6 @@ in
       else
         "${dotfiles}/config/ghostty/omarchy.conf"
     );
-  };
+  }
+  // agentSkillLinks;
 }
