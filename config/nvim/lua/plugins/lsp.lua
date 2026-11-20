@@ -82,6 +82,16 @@ return {
         },
       })
 
+      vim.lsp.config('rust_analyzer', {
+        settings = {
+          ['rust-analyzer'] = {
+            -- run clippy instead of plain `cargo check` on save, so its lints
+            -- show up as diagnostics alongside the compiler's own errors
+            check = { command = 'clippy' },
+          },
+        },
+      })
+
       -- the settings above only decide which hints the server sends; Neovim
       -- renders none of them until inlay hints are switched on for the buffer
       vim.api.nvim_create_autocmd('LspAttach', {
@@ -139,6 +149,7 @@ return {
         'jsonls',
         'lua_ls',
         'prismals',
+        'rust_analyzer',
         'tailwindcss',
         'vtsls',
         'yamlls',

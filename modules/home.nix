@@ -34,6 +34,7 @@ let
     "prisma"
     "query"
     "regex"
+    "rust"
     "toml"
     "tsx"
     "typescript"
