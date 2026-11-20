@@ -84,6 +84,12 @@ in
       pkgs.nerd-fonts.symbols-only
       pkgs.wl-clipboard
     ];
+
+    # Rex has no Homebrew cask and updates itself, and `rex server install`
+    # does not cover macOS, so its CLI is used from inside the app's bundle.
+    sessionPath = lib.optionals pkgs.stdenv.isDarwin [
+      "${homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+    ];
   };
 
   fonts.fontconfig.enable = pkgs.stdenv.isLinux;
@@ -137,6 +143,8 @@ in
     ".config/nvim".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/nvim";
     ".config/herdr/config.toml".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/herdr/config.toml";
+    ".config/rex/init.lua".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/rex/init.lua";
     ".config/starship.toml".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/starship.toml";
     ".config/ghostty/config".source =

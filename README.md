@@ -46,6 +46,7 @@ Shared Home Manager installs:
 - Node.js and Prettier
 - Download tools required by `lazy.nvim` and Mason
 - Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
+- The Rex CLI on `PATH` on macOS
 
 On macOS, nix-homebrew installs or adopts Homebrew, and nix-darwin declares the
 brews and casks that should stay consistent across machines. Homebrew is a
@@ -63,6 +64,7 @@ Home Manager links:
 
 - `~/.dotfiles/config/nvim/` to `~/.config/nvim`
 - `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
+- `~/.dotfiles/config/rex/init.lua` to `~/.config/rex/init.lua`
 - `~/.dotfiles/config/starship.toml` to `~/.config/starship.toml`
 - `~/.dotfiles/config/ghostty/config` to `~/.config/ghostty/config`
 - One of `~/.dotfiles/config/ghostty/{macos,omarchy}.conf` to
@@ -98,6 +100,14 @@ stops with an error rather than replacing it.
 Herdr logs, sockets, sessions, plugins, and workspace state remain local and
 writable under `~/.config/herdr`. Only its authored `config.toml` is managed.
 
+Rex is configured but never installed by this module. It has no Homebrew cask,
+so Rex.app is downloaded from superlogical once and then updates itself. Its
+`rex` CLI ships inside the app's server bundle, and `rex server install` does
+not yet cover macOS, so Home Manager adds that bundle's
+`Versions/Current/.../MacOS` directory to `PATH`, the same directory Rex
+exports to its own terminals as `REX_BIN_DIR`. Rex writes `ssh_config` and `terminfo-hosts` beside its config,
+so only the authored `init.lua` is managed.
+
 Neovim itself and its supporting command-line tools come from Nix. The current
 Neovim configuration intentionally keeps `lazy.nvim` and Mason, so the first
 launch downloads pinned plugins and configured language servers into Neovim's
@@ -119,6 +129,7 @@ user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
 │   │   └── omarchy.conf
 │   ├── herdr/config.toml
 │   ├── nvim/
+│   ├── rex/init.lua
 │   └── starship.toml
 ├── hosts/
 │   ├── macos.nix
@@ -338,6 +349,14 @@ On macOS, `nvim` should resolve to `/etc/profiles/per-user/<username>/bin/nvim`,
 while `herdr` should resolve to `/opt/homebrew/bin/herdr`. On Omarchy, both
 should resolve through the Nix user profile. Remove a duplicate Homebrew
 Neovim only after the Nix-managed version passes these checks.
+
+On macOS, once Rex.app is installed, `rex` should resolve inside its server
+bundle and read its config through the managed link:
+
+```sh
+command -v rex
+rex config check
+```
 
 ## Troubleshooting
 
