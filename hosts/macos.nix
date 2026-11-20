@@ -88,18 +88,10 @@ in
 
   homebrew = {
     enable = true;
-    # Homebrew refuses to load casks from a third-party tap it has not been
-    # told to trust, and that refusal aborts activation.
-    taps = [
-      {
-        name = "abue-ammar/tinycast";
-        trusted = true;
-      }
-    ];
     brews = [ "herdr" ];
     casks = [
       "ghostty"
-      "abue-ammar/tinycast/tinycast"
+      "tinycast"
     ];
     onActivation = {
       autoUpdate = false;
