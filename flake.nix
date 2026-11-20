@@ -50,7 +50,7 @@
     }:
     let
       users = {
-        macos = "beyaoju";
+        macos = "austinb";
         omarchy = "beyaoju";
       };
       macosExtraSpecialArgs = {
