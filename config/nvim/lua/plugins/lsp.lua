@@ -41,6 +41,63 @@ return {
         settings = { Lua = {} },
       })
 
+      -- vtsls exposes VSCode's TypeScript settings tree, so these are the
+      -- `typescript.*`/`javascript.*` keys, not tsserver's own `includeInlay*`
+      -- preference names. the same table applies to both languages.
+      local ts_settings = {
+        tsserver = {
+          -- tsserver defaults to roughly 3GB and starts dropping requests on a
+          -- large monorepo well before it actually OOMs
+          maxTsServerMemory = 12288,
+        },
+        suggest = {
+          -- accepting a function completion fills in its parens and arguments
+          completeFunctionCalls = true,
+          -- on by default, but he sets it explicitly and it is the one
+          -- completion behaviour worth never losing to a default change
+          autoImports = true,
+        },
+        inlayHints = {
+          -- these two are `suppressWhen...`, the inverse of tsserver's
+          -- `...WhenArgumentMatchesName`. false means "show the hint anyway".
+          parameterNames = { enabled = 'all', suppressWhenArgumentMatchesName = false },
+          variableTypes = { enabled = true, suppressWhenTypeMatchesName = false },
+          parameterTypes = { enabled = true },
+          propertyDeclarationTypes = { enabled = true },
+          functionLikeReturnTypes = { enabled = true },
+          enumMemberValues = { enabled = true },
+        },
+        format = {
+          -- only ever reached through conform's `lsp_format = 'fallback'`,
+          -- since prettier owns these filetypes whenever a project configures it
+          semicolons = 'insert',
+          insertSpaceAfterOpeningAndBeforeClosingEmptyBraces = true,
+        },
+      }
+
+      vim.lsp.config('vtsls', {
+        settings = {
+          typescript = ts_settings,
+          javascript = ts_settings,
+        },
+      })
+
+      -- the settings above only decide which hints the server sends; Neovim
+      -- renders none of them until inlay hints are switched on for the buffer
+      vim.api.nvim_create_autocmd('LspAttach', {
+        group = vim.api.nvim_create_augroup('lsp-inlay-hints', { clear = true }),
+        callback = function(event)
+          local client = vim.lsp.get_client_by_id(event.data.client_id)
+          if client and client:supports_method('textDocument/inlayHint') then
+            vim.lsp.inlay_hint.enable(true, { bufnr = event.buf })
+          end
+        end,
+      })
+
+      vim.keymap.set('n', '<leader>ih', function()
+        vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), { bufnr = 0 })
+      end, { desc = 'Toggle Inlay Hints' })
+
       -- these render through the Snacks picker, but they are LSP navigation, so
       -- they belong here. plain keymap.set rather than a lazy.nvim `keys` table:
       -- `keys` on this spec would turn lspconfig itself into a lazy plugin and
