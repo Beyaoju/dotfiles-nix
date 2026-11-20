@@ -14,7 +14,9 @@ cd "$repo_dir"
 nix build --no-link .#darwinConfigurations.macos.system
 system_path=$(nix path-info .#darwinConfigurations.macos.system)
 
-sudo /nix/var/nix/profiles/default/bin/nix-env \
+# macOS sudo keeps the caller's $HOME, which Nix warns about. -H gives root its
+# own, as darwin-rebuild does.
+sudo -H /nix/var/nix/profiles/default/bin/nix-env \
   --profile /nix/var/nix/profiles/system \
   --set "$system_path"
-sudo "$system_path/activate"
+sudo -H "$system_path/activate"
