@@ -1,135 +1,61 @@
 # dotfiles
 
-Declarative development environment shared between an Apple Silicon Mac and an
-x86_64 Omarchy machine.
+A declarative development environment for an Apple Silicon Mac and an x86_64
+Omarchy machine, managed with Nix and a small CLI called `dot`.
 
-- macOS uses nix-darwin with Home Manager embedded as a module.
-- Omarchy uses standalone Home Manager on top of Arch Linux.
-- Both hosts import the same Home Manager module for packages and dotfiles.
-- `flake.lock` pins every upstream input for reproducible rebuilds.
+## Overview
 
-## Architecture
+This repository holds the packages, programs, and configuration files for both
+machines. macOS uses nix-darwin with Home Manager embedded as a module. Omarchy
+uses standalone Home Manager on top of Arch Linux. Both hosts import the same
+Home Manager module for packages and dotfiles, and `flake.lock` pins every
+upstream input for reproducible rebuilds. The `dot` command applies, updates,
+checks, and diagnoses the configuration on either host.
 
-```text
-flake.nix
-├── darwinConfigurations.macos
-│   ├── hosts/macos.nix
-│   ├── nix-homebrew
-│   └── modules/home.nix
-└── homeConfigurations.omarchy
-    ├── hosts/omarchy.nix
-    └── modules/home.nix
+### Key features
 
-modules/home.nix
-├── shared packages, including the dot command
-├── Neovim
-├── Herdr
-├── shared config files
-└── agent skills
+- **One-command setup.** `./bin/dot apply` builds and activates either host
+  from a fresh clone.
+- **One module for two operating systems.** macOS and Omarchy share
+  `modules/home.nix`, so the same authored configuration works on both.
+- **Reproducible rebuilds.** `flake.lock` pins every input, and GitHub inputs
+  use Git transport so managed networks can fetch them.
+- **Live configuration.** Home Manager links config files out of the Nix store
+  into this repository, so a config-only edit takes effect without a rebuild.
+- **Health checks.** `dot doctor` compares the live environment with the
+  repository and reports broken links, failing configs, and shadowed commands.
+- **Agent support.** `AGENTS.md` tells coding agents how to work here, and
+  skills in `agents/skills/` are linked into Claude Code and the shared
+  `~/.agents/skills` directory.
+
+## Quick start
+
+Install Determinate Nix first, as [Prerequisites](#prerequisites) describes.
+
+```sh
+# Clone the repository anywhere
+git clone https://github.com/Beyaoju/dotfiles-nix.git ~/src/dotfiles
+cd ~/src/dotfiles
+
+# Build and activate this host
+./bin/dot apply
 ```
 
-| Output | Platform | Activation |
-| --- | --- | --- |
-| `macos` | `aarch64-darwin` | `dot apply` |
-| `omarchy` | `x86_64-linux` | `dot apply` |
+The first apply puts `dot` on `PATH`. Open a new shell to pick it up. Running
+`dot` without arguments prints help.
 
-Host identities are declared separately in `flake.nix`: `austinb` for macOS
-and `beyaoju` for Omarchy. `dot apply` hands off to `bin/apply-macos` or
-`bin/apply-omarchy`, and those scripts verify the current platform and, on
-Omarchy, the current username before changing anything.
-
-## Managed state
-
-Shared Home Manager installs:
-
-- Neovim
-- Starship, with zsh on macOS for autosuggestions and syntax highlighting
-- ripgrep, fd, fzf, jq, and lazygit
-- Node.js and Prettier
-- Download tools required by `lazy.nvim` and Mason
-- Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
-- The Rex CLI on `PATH` on macOS
-- A `dot` command that runs `~/.dotfiles/bin/dot`
-
-On macOS, nix-homebrew installs or adopts Homebrew, and nix-darwin declares the
-brews and casks that should stay consistent across machines. Homebrew is a
-deliberate package-management layer here, not a workaround for any single
-package: put a formula or cask in `homebrew.brews` or `homebrew.casks` in
-`hosts/macos.nix` when Homebrew is the natural source for it.
-
-Herdr is one such entry, installed from its official Homebrew Core bottle
-because that avoids source-only Rust dependencies some managed networks block.
-The Homebrew activation is idempotent and does not automatically update or
-remove unrelated formulae. Apple's system Git remains in use on macOS so it can
-honor system-managed certificate authorities.
-
-Home Manager links:
-
-- `~/.dotfiles/config/nvim/` to `~/.config/nvim`
-- `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
-- `~/.dotfiles/config/rex/init.lua` to `~/.config/rex/init.lua`
-- `~/.dotfiles/config/starship.toml` to `~/.config/starship.toml`
-- `~/.dotfiles/config/ghostty/config` to `~/.config/ghostty/config`
-- One of `~/.dotfiles/config/ghostty/{macos,omarchy}.conf` to
-  `~/.config/ghostty/platform.conf`
-- Each `~/.dotfiles/agents/skills/<name>/` to both `~/.agents/skills/<name>`
-  and `~/.claude/skills/<name>`
-
-Ghostty is configured but never installed by this module. macOS gets it from
-the `ghostty` cask in `hosts/macos.nix`; Omarchy keeps the copy its own
-packages provide, so the two hosts can run different Ghostty versions.
-
-That is also why the configuration is split. Ghostty rejects an unknown key
-as a hard error rather than warning about it, so a key one platform's build
-does not recognise would stop the terminal from starting. `config/ghostty/config`
-holds only keys both builds share and ends with `config-file = ?platform.conf`,
-which resolves relative to the file's own directory. `modules/home.nix` links
-exactly one platform file there.
-
-The platform files also settle who owns the colours. macOS pins Catppuccin
-Mocha directly. Omarchy instead includes
-`~/.config/omarchy/current/theme/ghostty.conf`, so the terminal follows
-`omarchy-theme-set` and stays in step with Hyprland and Waybar rather than
-clashing with them after a theme switch. That include is optional, so a
-missing or renamed theme file leaves Ghostty on its built-in colours instead
-of breaking startup.
-
-Zsh keeps the conventional `~/.zshrc`, `~/.zprofile`, and `~/.zshenv` rather
-than the `~/.config/zsh` location `xdg.enable` would otherwise select.
-
-`~/.dotfiles` is a stable alias for the repository. `./bin/dot apply` creates it
-as a symbolic link to the current checkout when it does not exist, so the actual
-clone can live anywhere. If that path already points somewhere else, activation
-stops with an error rather than replacing it.
-
-Herdr logs, sockets, sessions, plugins, and workspace state remain local and
-writable under `~/.config/herdr`. Only its authored `config.toml` is managed.
-
-Rex is configured but never installed by this module. It has no Homebrew cask,
-so Rex.app is downloaded from superlogical once and then updates itself. Its
-`rex` CLI ships inside the app's server bundle, and `rex server install` does
-not yet cover macOS, so Home Manager adds that bundle's
-`Versions/Current/.../MacOS` directory to `PATH`, the same directory Rex
-exports to its own terminals as `REX_BIN_DIR`. Rex writes `ssh_config` and `terminfo-hosts` beside its config,
-so only the authored `init.lua` is managed.
-
-Neovim itself and its supporting command-line tools come from Nix. The current
-Neovim configuration intentionally keeps `lazy.nvim` and Mason, so the first
-launch downloads pinned plugins and configured language servers into Neovim's
-user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
-
-## Repository layout
+## Repository structure
 
 ```text
-.
-├── agents/skills/
+~/.dotfiles/
+├── agents/skills/        # Agent skills, linked into ~/.agents and ~/.claude
 │   └── <name>/SKILL.md
 ├── bin/
-│   ├── dot
-│   ├── apply-macos
-│   ├── apply-omarchy
-│   └── lib/common.sh
-├── config/
+│   ├── dot               # Main CLI tool
+│   ├── apply-macos       # dot apply on macOS
+│   ├── apply-omarchy     # dot apply on Omarchy
+│   └── lib/common.sh     # Helpers shared by the scripts
+├── config/               # Authored configuration, linked into ~/.config
 │   ├── ghostty/
 │   │   ├── config
 │   │   ├── macos.conf
@@ -139,140 +65,17 @@ user data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
 │   ├── rex/init.lua
 │   └── starship.toml
 ├── hosts/
-│   ├── macos.nix
-│   └── omarchy.nix
-├── modules/home.nix
-├── flake.nix
-├── flake.lock
-├── AGENTS.md
-└── CLAUDE.md
+│   ├── macos.nix         # nix-darwin, Homebrew, and macOS defaults
+│   └── omarchy.nix       # Generic Linux settings for Home Manager
+├── modules/home.nix      # Shared packages, programs, and links
+├── flake.nix             # Inputs, host users, outputs, checks, and formatter
+├── flake.lock            # Pinned inputs
+├── AGENTS.md             # Instructions for AI agents
+├── CLAUDE.md             # Imports AGENTS.md for Claude Code
+└── README.md             # This file
 ```
 
-These are out-of-store links, so editing either path edits the repository
-directly. Config-only changes take effect without a Home Manager switch.
-Package and system changes still create a new immutable generation when
-activated.
-
-GitHub inputs use Git transport because some managed networks block archive
-downloads while allowing normal repository fetches.
-
-## Prerequisite: install Nix
-
-This configuration expects Determinate Nix on both hosts. Determinate owns the
-Nix daemon, nix-homebrew owns the Homebrew installation, and nix-darwin owns the
-macOS system generation. That boundary is why `hosts/macos.nix` sets
-`nix.enable = false`.
-
-Review the installer and its system-level changes before running it. On macOS,
-download and open the official signed
-[Determinate Nix package](https://install.determinate.systems/determinate-pkg/stable/Universal),
-then complete Apple's Installer prompts.
-
-On Omarchy, use the official shell installer:
-
-```sh
-curl --proto '=https' --tlsv1.2 -sSf -L \
-  https://install.determinate.systems/nix \
-  | sh -s -- install
-```
-
-Open a new shell after installation and confirm flakes work:
-
-```sh
-nix --version
-nix flake --help >/dev/null
-```
-
-## macOS setup
-
-### 1. Clone the repository anywhere
-
-Apple's Git comes with the Xcode Command Line Tools. If `git` is unavailable,
-run `xcode-select --install` and complete Apple's installer first.
-
-```sh
-git clone <repo-url> ~/src/dotfiles
-cd ~/src/dotfiles
-```
-
-The location is not significant. The first apply creates `~/.dotfiles` as a
-stable alias for this checkout.
-
-### 2. Optionally evaluate and build without activating
-
-```sh
-nix flake check --all-systems --no-build
-nix build --no-link .#darwinConfigurations.macos.system
-```
-
-Nothing under `/etc` or `~/.config` changes during these checks.
-
-### 3. Apply the configuration
-
-`dot apply` builds as your user, then requests administrator access only
-to update the system profile and activate the already built closure. Keeping
-network fetches outside the administrator phase also preserves system-managed
-certificate trust. `dot` is not on `PATH` yet, so run it from the clone:
-
-```sh
-./bin/dot apply
-```
-
-Home Manager uses the backup suffix `hm-backup` during activation. If an
-unmanaged destination already exists, it is preserved instead of silently
-overwritten. The agent skill links replace an existing symbolic link instead,
-as [Agent skills](#agent-skills) explains.
-
-Activation installs the `dot` command. Open a new shell to pick it up.
-
-### 4. Apply later macOS changes
-
-```sh
-dot apply
-```
-
-## Omarchy setup
-
-### 1. Clone the repository anywhere
-
-Install Git with pacman first if Omarchy does not already provide it:
-
-```sh
-sudo pacman -S --needed git
-git clone <repo-url> ~/src/dotfiles
-cd ~/src/dotfiles
-```
-
-`dot apply` expects the current Omarchy user to be `beyaoju`, matching the
-declaration in `flake.nix`.
-
-### 2. Optionally evaluate without activating
-
-```sh
-nix flake check --all-systems --no-build
-```
-
-### 3. Apply the standalone Home Manager configuration
-
-Run the same command used on macOS:
-
-```sh
-./bin/dot apply
-```
-
-The command verifies Linux and the `beyaoju` account, creates the stable
-`~/.dotfiles` alias, builds the pinned Home Manager generation, preserves
-colliding files with the suffix `hm-backup`, and activates it. The first build
-can take time because Herdr is built from its pinned source. The shared module
-also installs the `home-manager` and `dot` commands into the user profile.
-
-### 4. Apply later Omarchy changes
-
-```sh
-dot apply
-```
-
-## The `dot` command
+## The `dot` CLI tool
 
 `bin/dot` is the one entry point for applying, updating, and checking this
 configuration on either host. Home Manager installs a small `dot` wrapper that
@@ -286,39 +89,93 @@ as `./bin/dot`.
 | --- | --- |
 | `dot apply` | Builds and activates this host's configuration through `bin/apply-macos` or `bin/apply-omarchy`. |
 | `dot update` | Runs `git pull --ff-only`, then `dot apply`. |
-| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, then `nix flake check --all-systems --no-build`. It changes nothing. |
 | `dot doctor` | Compares the live environment with the repository. It exits 1 if any check fails. |
+| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, then `nix flake check --all-systems --no-build`. It changes nothing. |
 | `dot edit` | Opens the repository in `$EDITOR`, or in `nvim` when `$EDITOR` is unset. |
 | `dot help` | Prints usage. `dot` with no arguments does the same. |
+
+### Installation commands
+
+#### `dot apply`
+
+```sh
+# First activation, before dot is on PATH
+./bin/dot apply
+
+# Every activation after that
+dot apply
+```
+
+Builds and activates this host's configuration. `dot apply` hands off to
+`bin/apply-macos` or `bin/apply-omarchy`, and those scripts verify the current
+platform and, on Omarchy, the current username before changing anything.
+
+**What it does on macOS:**
+
+1. Confirms the platform is macOS and that Nix is available.
+2. Creates `~/.dotfiles` as a link to the checkout when it does not exist.
+3. Builds the nix-darwin system as your user.
+4. Requests administrator access only to update the system profile and
+   activate the already built closure. Activation installs Homebrew packages,
+   applies macOS defaults, and links the Home Manager files.
+
+Keeping network fetches outside the administrator phase also preserves
+system-managed certificate trust.
+
+**What it does on Omarchy:**
+
+1. Confirms the platform is Linux and that Nix is available.
+2. Confirms the current user is `beyaoju`, matching the declaration in
+   `flake.nix`.
+3. Creates the stable `~/.dotfiles` alias.
+4. Builds the pinned Home Manager generation, preserves colliding files with
+   the suffix `hm-backup`, and activates it.
+
+The first Omarchy build can take time because Herdr is built from its pinned
+source. The shared module also installs the `home-manager` and `dot` commands
+into the user profile.
+
+Home Manager uses the backup suffix `hm-backup` during activation. If an
+unmanaged destination already exists, it is preserved instead of silently
+overwritten. The agent skill links replace an existing symbolic link instead,
+as [Agent skills](#agent-skills) explains.
+
+### Maintenance commands
+
+#### `dot update`
+
+```sh
+dot update
+```
+
+- Pulls the latest changes with `git pull --ff-only`
+- Runs `dot apply` with the newly pulled `bin/dot`
 
 `dot update` pulls with `--ff-only` so it never creates a merge commit. If the
 local branch has diverged from its upstream, the pull stops and nothing is
 applied until you resolve it.
 
+#### `dot doctor`
+
+```sh
+dot doctor
+```
+
+Compares the live environment with the repository. Each result line starts
+with `ok`, `warn`, or `fail`, and the command exits 1 if any check fails.
 `dot doctor` runs five checks:
 
 1. `~/.dotfiles` resolves to this repository.
 2. Every link that the active Home Manager generation manages is in place and
    resolves.
-3. The tool checks in [Verification](#verification) pass.
+3. The tool checks in [Testing changes](#testing-changes) pass.
 4. No command that Home Manager installs is shadowed by an earlier `PATH`
    entry, such as a Homebrew `starship`. This check warns instead of failing.
 5. Each skill in `agents/skills/` has a `SKILL.md`, is tracked by git, and is
    linked by the active generation. A missing `SKILL.md` fails. An untracked
    or unlinked skill warns.
 
-## Daily workflow
-
-Edit the repository and review the change:
-
-```sh
-cd ~/.dotfiles
-nvim config/nvim
-nvim config/herdr/config.toml
-git diff
-```
-
-Check formatting and evaluate the Nix configuration:
+#### `dot check`
 
 ```sh
 dot check
@@ -332,37 +189,78 @@ files it flags, run the formatter directly:
 nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix
 ```
 
-Apply on either machine:
+### Utility commands
+
+#### `dot edit`
 
 ```sh
-dot apply
+dot edit
 ```
 
-For package or module changes, commit only after the relevant host activates
-successfully and `dot doctor` passes. Config-only changes do not require
-activation:
+Opens the repository in `$EDITOR`, or in `nvim` when `$EDITOR` is unset.
+
+#### `dot help`
 
 ```sh
-git add .
-git commit -m "Update home configuration"
-git push
+dot help
 ```
 
-### Update Neovim plugins
+Prints usage. `dot` with no arguments, `-h`, and `--help` do the same.
 
-The active configuration points directly into the repository. Start Neovim and
-update plugins normally:
+## Configuration
+
+### Package management
+
+Packages are declared in Nix rather than installed by a command. Add a package
+to the file below that matches its source, then run `dot check` and
+`dot apply`.
+
+#### Package files
+
+**`modules/home.nix`** holds the packages both hosts share. Home Manager
+installs:
+
+- Neovim
+- Starship, with zsh on macOS for autosuggestions and syntax highlighting
+- ripgrep, fd, fzf, jq, and lazygit
+- Node.js and Prettier
+- Download tools required by `lazy.nvim` and Mason
+- Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
+- The Rex CLI on `PATH` on macOS
+- A `dot` command that runs `~/.dotfiles/bin/dot`
+
+**`hosts/macos.nix`** holds what only the Mac installs. nix-homebrew installs
+or adopts Homebrew, and nix-darwin declares the brews and casks that should
+stay consistent across machines. Homebrew is a deliberate package-management
+layer here, not a workaround for any single package. Put a formula or cask in
+`homebrew.brews` or `homebrew.casks` in `hosts/macos.nix` when Homebrew is the
+natural source for it.
+
+Herdr is one such entry, installed from its official Homebrew Core bottle
+because that avoids source-only Rust dependencies some managed networks block.
+The Homebrew activation is idempotent and does not automatically update or
+remove unrelated formulae. Apple's system Git remains in use on macOS so it can
+honor system-managed certificate authorities.
+
+#### Pinned inputs
+
+`flake.lock` pins every input that `flake.nix` declares, including nixpkgs,
+Home Manager, nix-darwin, nix-homebrew, and Herdr. GitHub inputs use Git
+transport because some managed networks block archive downloads while allowing
+normal repository fetches.
+
+Update all inputs explicitly, inspect the lockfile, build, and activate:
 
 ```sh
 cd ~/.dotfiles
-nvim
+nix flake update
+git diff -- flake.lock
+dot check
 ```
 
-Run `:Lazy update`, close Neovim, review `config/nvim/lazy-lock.json`, and
-commit the intentional revision changes. No Home Manager activation is needed
-for the updated lockfile.
+Then run `dot apply` on each host the update affects.
 
-## Agent skills
+### Agent skills
 
 Skills authored in this repository live in `agents/skills/<name>/`, one
 directory per skill, each with a `SKILL.md`. `modules/home.nix` reads that
@@ -395,7 +293,231 @@ and `dot apply` will not link it. Stage the directory with `git add` before you
 apply. It does not need to be committed. `dot doctor` warns about a skill that
 git does not track.
 
-### Add a skill
+`AGENTS.md` is separate from the skills. It tells an agent how to work on this
+repository, and `CLAUDE.md` imports it for Claude Code with a single
+`@AGENTS.md` line.
+
+### Key configurations
+
+- **Neovim** comes from Nix with its supporting command-line tools. The
+  configuration intentionally keeps `lazy.nvim` and Mason, so the first launch
+  downloads pinned plugins and configured language servers into Neovim's user
+  data directory. `config/nvim/lazy-lock.json` pins plugin revisions.
+- **Herdr** keeps its logs, sockets, sessions, plugins, and workspace state
+  local and writable under `~/.config/herdr`. Only its authored `config.toml`
+  is managed.
+- **Rex** is configured but never installed by this module. It has no Homebrew
+  cask, so Rex.app is downloaded from superlogical once and then updates
+  itself. Its `rex` CLI ships inside the app's server bundle, and
+  `rex server install` does not yet cover macOS, so Home Manager adds that
+  bundle's `Versions/Current/.../MacOS` directory to `PATH`, the same directory
+  Rex exports to its own terminals as `REX_BIN_DIR`. Rex writes `ssh_config`
+  and `terminfo-hosts` beside its config, so only the authored `init.lua` is
+  managed.
+- **Zsh** keeps the conventional `~/.zshrc`, `~/.zprofile`, and `~/.zshenv`
+  rather than the `~/.config/zsh` location `xdg.enable` would otherwise select.
+- **Starship** reads `config/starship.toml` on both hosts.
+
+#### Ghostty
+
+Ghostty is configured but never installed by this module. macOS gets it from
+the `ghostty` cask in `hosts/macos.nix`. Omarchy keeps the copy its own
+packages provide, so the two hosts can run different Ghostty versions.
+
+That is also why the configuration is split. Ghostty rejects an unknown key
+as a hard error rather than warning about it, so a key one platform's build
+does not recognise would stop the terminal from starting. `config/ghostty/config`
+holds only keys both builds share and ends with `config-file = ?platform.conf`,
+which resolves relative to the file's own directory. `modules/home.nix` links
+exactly one platform file there.
+
+The platform files also settle who owns the colours. macOS pins Catppuccin
+Mocha directly. Omarchy instead includes
+`~/.config/omarchy/current/theme/ghostty.conf`, so the terminal follows
+`omarchy-theme-set` and stays in step with Hyprland and Waybar rather than
+clashing with them after a theme switch. That include is optional, so a
+missing or renamed theme file leaves Ghostty on its built-in colours instead
+of breaking startup.
+
+### Architecture highlights
+
+```text
+flake.nix
+├── darwinConfigurations.macos
+│   ├── hosts/macos.nix
+│   ├── nix-homebrew
+│   └── modules/home.nix
+└── homeConfigurations.omarchy
+    ├── hosts/omarchy.nix
+    └── modules/home.nix
+
+modules/home.nix
+├── shared packages, including the dot command
+├── Neovim
+├── Herdr
+├── shared config files
+└── agent skills
+```
+
+| Output | Platform | Activation |
+| --- | --- | --- |
+| `macos` | `aarch64-darwin` | `dot apply` |
+| `omarchy` | `x86_64-linux` | `dot apply` |
+
+- **Host identities** are declared separately in `flake.nix`: `austinb` for
+  macOS and `beyaoju` for Omarchy.
+- **Out-of-store links** point each managed path into the repository, so
+  editing either path edits the repository directly. Config-only changes take
+  effect without a Home Manager switch. Package and system changes still
+  create a new immutable generation when activated.
+- **`~/.dotfiles`** is a stable alias for the repository. `./bin/dot apply`
+  creates it as a symbolic link to the current checkout when it does not
+  exist, so the actual clone can live anywhere. If that path already points
+  somewhere else, activation stops with an error rather than replacing it.
+
+Home Manager links:
+
+- `~/.dotfiles/config/nvim/` to `~/.config/nvim`
+- `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
+- `~/.dotfiles/config/rex/init.lua` to `~/.config/rex/init.lua`
+- `~/.dotfiles/config/starship.toml` to `~/.config/starship.toml`
+- `~/.dotfiles/config/ghostty/config` to `~/.config/ghostty/config`
+- One of `~/.dotfiles/config/ghostty/{macos,omarchy}.conf` to
+  `~/.config/ghostty/platform.conf`
+- Each `~/.dotfiles/agents/skills/<name>/` to both `~/.agents/skills/<name>`
+  and `~/.claude/skills/<name>`
+
+## Environment setup
+
+### Prerequisites
+
+- An Apple Silicon Mac or an x86_64 Omarchy machine
+- Git, from the Xcode Command Line Tools on macOS or from pacman on Omarchy
+- Determinate Nix
+
+This configuration expects Determinate Nix on both hosts. Determinate owns the
+Nix daemon, nix-homebrew owns the Homebrew installation, and nix-darwin owns the
+macOS system generation. That boundary is why `hosts/macos.nix` sets
+`nix.enable = false`.
+
+Review the installer and its system-level changes before running it. On macOS,
+download and open the official signed
+[Determinate Nix package](https://install.determinate.systems/determinate-pkg/stable/Universal),
+then complete Apple's Installer prompts.
+
+On Omarchy, use the official shell installer:
+
+```sh
+curl --proto '=https' --tlsv1.2 -sSf -L \
+  https://install.determinate.systems/nix \
+  | sh -s -- install
+```
+
+Open a new shell after installation and confirm flakes work:
+
+```sh
+nix --version
+nix flake --help >/dev/null
+```
+
+### First-time setup
+
+#### macOS
+
+1. **Clone the repository anywhere.** Apple's Git comes with the Xcode Command
+   Line Tools. If `git` is unavailable, run `xcode-select --install` and
+   complete Apple's installer first.
+
+   ```sh
+   git clone https://github.com/Beyaoju/dotfiles-nix.git ~/src/dotfiles
+   cd ~/src/dotfiles
+   ```
+
+   The location is not significant. The first apply creates `~/.dotfiles` as a
+   stable alias for this checkout.
+
+2. **Optionally evaluate and build without activating.** Nothing under `/etc`
+   or `~/.config` changes during these checks.
+
+   ```sh
+   nix flake check --all-systems --no-build
+   nix build --no-link .#darwinConfigurations.macos.system
+   ```
+
+3. **Apply the configuration.** `dot` is not on `PATH` yet, so run it from the
+   clone:
+
+   ```sh
+   ./bin/dot apply
+   ```
+
+4. **Verify the installation.** Activation installs the `dot` command. Open a
+   new shell to pick it up, then run:
+
+   ```sh
+   dot doctor
+   ```
+
+#### Omarchy
+
+1. **Clone the repository anywhere.** Install Git with pacman first if Omarchy
+   does not already provide it:
+
+   ```sh
+   sudo pacman -S --needed git
+   git clone https://github.com/Beyaoju/dotfiles-nix.git ~/src/dotfiles
+   cd ~/src/dotfiles
+   ```
+
+   `dot apply` expects the current Omarchy user to be `beyaoju`, matching the
+   declaration in `flake.nix`.
+
+2. **Optionally evaluate without activating.**
+
+   ```sh
+   nix flake check --all-systems --no-build
+   ```
+
+3. **Apply the standalone Home Manager configuration.** Run the same command
+   used on macOS:
+
+   ```sh
+   ./bin/dot apply
+   ```
+
+4. **Verify the installation.** Open a new shell, then run `dot doctor`.
+
+### Customization
+
+#### Adding packages
+
+Add a package for both hosts to `home.packages` in `modules/home.nix`, or to
+its `lib.optionals pkgs.stdenv.isLinux` list when only Omarchy needs it. Add a
+Homebrew formula or cask to `homebrew.brews` or `homebrew.casks` in
+`hosts/macos.nix`. Then check and apply:
+
+```sh
+dot check
+dot apply
+```
+
+#### Modifying configurations
+
+Edit the files under `config/` in the repository, not the live paths under
+`~/.config`. The live paths are links into the repository, so a config-only
+change takes effect at once and needs no apply:
+
+```sh
+cd ~/.dotfiles
+nvim config/nvim
+nvim config/herdr/config.toml
+git diff
+```
+
+To manage a new file, add a `home.file` entry that uses `mkOutOfStoreSymlink`
+in `modules/home.nix`, then run `dot apply`.
+
+#### Adding agent skills
 
 Write the skill, stage it, apply, and confirm both links:
 
@@ -410,39 +532,101 @@ dot doctor
 To remove a skill, run `git -C ~/.dotfiles rm -r agents/skills/<name>`, then
 `dot apply`. Home Manager removes both links.
 
-`AGENTS.md` is separate from the skills. It tells an agent how to work on this
-repository, and `CLAUDE.md` imports it for Claude Code with a single
-`@AGENTS.md` line.
+#### Machine-local settings
 
-## Updating pinned inputs
+On macOS, zsh sources `~/.zshenv.local` and `~/.zshrc.local` when they exist.
+Keep work certificates, secrets, and machine-specific tool paths in those
+untracked files rather than in this repository.
 
-Update all inputs explicitly, inspect the lockfile, build, and activate:
+#### Updating Neovim plugins
+
+The active configuration points directly into the repository. Start Neovim and
+update plugins normally:
 
 ```sh
 cd ~/.dotfiles
-nix flake update
-git diff -- flake.lock
-dot check
+nvim
 ```
 
-Update only the Omarchy Herdr input after changing its release tag in
-`flake.nix`:
+Run `:Lazy update`, close Neovim, review `config/nvim/lazy-lock.json`, and
+commit the intentional revision changes. No Home Manager activation is needed
+for the updated lockfile.
+
+## Troubleshooting
+
+### Common issues
+
+**`dot` is not found**
+
+The first activation puts `dot` on `PATH`, and a shell opened before it may
+not find the command. Open a new shell, or run the script from the clone:
 
 ```sh
-nix flake update herdr
+./bin/dot apply
 ```
 
-On macOS, Herdr comes from Homebrew Core. Upgrade it deliberately with
-`brew upgrade herdr`, validate it, and confirm the selected version before
-committing any related configuration change. Homebrew formula resolution is
-not pinned by `flake.lock`, so a fresh Mac may install a newer Herdr release
-than an existing Mac. Automatic upgrades remain disabled.
+**Activation reports a file collision**
 
-## Verification
+Inspect the destination and any adjacent `hm-backup` file before proceeding.
+Do not delete Herdr runtime files when resolving a collision. Its managed
+boundary is only `config.toml`.
 
-After activation, run `dot doctor`. It confirms that the managed links match
-the active generation, that each tool accepts its configuration, and that no
-earlier `PATH` entry shadows a Home Manager command:
+**`./bin/dot apply` reports that `~/.dotfiles` points somewhere else**
+
+Inspect it before changing anything:
+
+```sh
+ls -ld ~/.dotfiles
+readlink ~/.dotfiles
+```
+
+The script intentionally does not replace an existing file, directory, or
+unrelated symbolic link at that path.
+
+**A command resolves to the wrong copy**
+
+`dot doctor` warns when an earlier `PATH` entry shadows a command that Home
+Manager installs. On macOS, `nvim` should resolve to
+`/etc/profiles/per-user/<username>/bin/nvim`, while `herdr` should resolve to
+`/opt/homebrew/bin/herdr`. On Omarchy, both should resolve through the Nix user
+profile. Remove a duplicate Homebrew Neovim only after the Nix-managed version
+passes the checks in [Testing changes](#testing-changes).
+
+### Getting help
+
+- Run `dot help` for the command overview.
+- Run `dot doctor` to diagnose the live environment.
+- Run `nix flake show` to list the available flake outputs.
+- Read `AGENTS.md` for the conventions an agent follows in this repository.
+
+## Development
+
+### Making changes
+
+Edit the repository and review the change with `git diff`. Then check and
+apply on either machine:
+
+```sh
+dot check
+dot apply
+```
+
+For package or module changes, commit only after the relevant host activates
+successfully and `dot doctor` passes. Config-only changes do not require
+activation:
+
+```sh
+git add .
+git commit -m "Update home configuration"
+git push
+```
+
+### Testing changes
+
+Before activation, `dot check` evaluates both hosts. After activation, run
+`dot doctor`. It confirms that the managed links match the active generation,
+that each tool accepts its configuration, and that no earlier `PATH` entry
+shadows a Home Manager command:
 
 ```sh
 dot doctor
@@ -458,11 +642,6 @@ nvim --headless '+qa'
 herdr config check
 ```
 
-On macOS, `nvim` should resolve to `/etc/profiles/per-user/<username>/bin/nvim`,
-while `herdr` should resolve to `/opt/homebrew/bin/herdr`. On Omarchy, both
-should resolve through the Nix user profile. Remove a duplicate Homebrew
-Neovim only after the Nix-managed version passes these checks.
-
 On macOS, once Rex.app is installed, `rex` should resolve inside its server
 bundle and read its config through the managed link. `dot doctor` runs
 `rex config check` there, or warns when `rex` is not on `PATH`:
@@ -472,13 +651,9 @@ command -v rex
 rex config check
 ```
 
-## Troubleshooting
+## Advanced usage
 
-Show the available flake outputs:
-
-```sh
-nix flake show
-```
+### Selective installation
 
 Build without changing the active generation:
 
@@ -487,20 +662,20 @@ nix build --no-link .#darwinConfigurations.macos.system
 nix build --no-link .#homeConfigurations.omarchy.activationPackage
 ```
 
-If activation reports a file collision, inspect the destination and any
-adjacent `hm-backup` file before proceeding. Do not delete Herdr runtime files
-when resolving a collision. Its managed boundary is only `config.toml`.
+### Updating Herdr
 
-If `./bin/dot apply` reports that `~/.dotfiles` points somewhere else, inspect
-it before changing anything:
+Update only the Omarchy Herdr input after changing its release tag in
+`flake.nix`:
 
 ```sh
-ls -ld ~/.dotfiles
-readlink ~/.dotfiles
+nix flake update herdr
 ```
 
-The script intentionally does not replace an existing file, directory, or
-unrelated symbolic link at that path.
+On macOS, Herdr comes from Homebrew Core. Upgrade it deliberately with
+`brew upgrade herdr`, validate it, and confirm the selected version before
+committing any related configuration change. Homebrew formula resolution is
+not pinned by `flake.lock`, so a fresh Mac may install a newer Herdr release
+than an existing Mac. Automatic upgrades remain disabled.
 
 ## Acknowledgements
 
@@ -509,6 +684,7 @@ were informed by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles)
 This repository keeps a separate Omarchy host and shared Home Manager module so
 the same authored configuration works across both operating systems.
 
-The `dot` command and the shared agent skills directory were informed by
+The `dot` command, the shared agent skills directory, and the layout of this
+README were informed by
 [dmmulroy/.dotfiles](https://github.com/dmmulroy/.dotfiles), adapted here to a
 Nix flake and Home Manager links.
