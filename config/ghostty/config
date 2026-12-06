@@ -1,7 +1,3 @@
-# Shared Ghostty appearance for both hosts. Ghostty rejects an unknown key as
-# a hard error rather than warning, so anything one platform's build does not
-# understand has to stay out of this file and live in the include below.
-
 # Omarchy's terminal font, so both hosts draw the same joined symbols (=== as
 # one triple bar, != as a crossed equals). This is the exact family name
 # Omarchy's own configs use, so the line resolves there from Omarchy's
