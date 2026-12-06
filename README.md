@@ -70,7 +70,7 @@ The first apply puts `dot` on `PATH`. Open a new shell to pick it up. Running
 ├── modules/home.nix      # Shared packages, programs, and links
 ├── flake.nix             # Inputs, host users, outputs, checks, and formatter
 ├── flake.lock            # Pinned inputs
-├── .github/workflows/    # Linux CI, the weekly macOS build, flake.lock updates
+├── .github/              # GitHub Actions workflows and the Dependabot config
 ├── AGENTS.md             # Instructions for AI agents
 ├── CLAUDE.md             # Imports AGENTS.md for Claude Code
 └── README.md             # This file
@@ -372,13 +372,13 @@ modules/home.nix
 
 | Output | Platform | Activation |
 | --- | --- | --- |
-| `austinb`, `beyaoju` | `aarch64-darwin` | Built by CI. `dot apply` builds `lib.mkDarwin "<current user>"`, which is the same derivation for these two |
+| `austinb`, `beyaoju` | `aarch64-darwin` | Evaluated by CI. The `macOS` workflow builds them on demand. `dot apply` builds `lib.mkDarwin "<current user>"`, which is the same derivation for these two |
 | `omarchy` | `x86_64-linux` | Built by CI. `dot apply` builds `lib.mkOmarchyHome "<current user>"` |
 
 - **Accounts** are not hardcoded. `bin/apply-macos` and `bin/apply-omarchy`
   pass `id -un` to `lib.mkDarwin` and `lib.mkOmarchyHome`, and the home
   directory follows as `/Users/<name>` or `/home/<name>`. `users` in
-  `flake.nix` only names the accounts that CI builds as named outputs.
+  `flake.nix` only names the accounts that CI checks as named outputs.
 - **Out-of-store links** point each managed path into the repository, so
   editing either path edits the repository directly. Config-only changes take
   effect without a Home Manager switch. Package and system changes still
@@ -666,50 +666,71 @@ rex config check
 
 ### Continuous integration
 
-GitHub Actions runs three workflows.
+GitHub Actions runs the workflows in `.github/workflows/`. Each `uses:` line
+pins an action to a commit SHA, with the release tag in a comment.
+Dependabot (`.github/dependabot.yml`) checks those actions every week and
+opens a pull request when one has a new release.
 
-**Linux CI** (`.github/workflows/ci.yml`) runs on every pull request and on
-every push to `main`, on `ubuntu-latest`:
+**CI** (`.github/workflows/ci.yml`) runs on every pull request and on every
+push to `main`, on `ubuntu-latest`. A new push to a pull request cancels that
+pull request's older run. A push to `main` does not cancel a run in progress.
 
-- `nix flake check` builds the `x86_64-linux` checks: the Omarchy activation
-  package (`checks.x86_64-linux.omarchy`) and the account invariant
-  (`checks.x86_64-linux.macos-users`). The `aarch64-darwin` checks are the
-  nix-darwin systems for `austinb` and `beyaoju`. Those need a Mac, so the
-  macOS workflow builds them.
-- `nix build --no-link .#homeConfigurations.omarchy.activationPackage` builds
-  the Omarchy activation package. `checks.x86_64-linux.omarchy` is that same
-  package.
-- ShellCheck 0.12.0 covers `bin/dot`, `bin/apply-macos`, `bin/apply-omarchy`,
-  and `bin/lib/common.sh`.
-- StyLua 2.6.0 runs `stylua --check config/` with the root `stylua.toml`.
+- The `Nix (Linux)` job runs `bin/dot check`, which runs `nix fmt -- --check`,
+  the scripts in `checks/`, and `nix flake check --all-systems --no-build`.
+  With `--all-systems --no-build`, Nix evaluates the nix-darwin systems for
+  `austinb` and `beyaoju` without building them.
+- The same job then runs `nix flake check`, which builds the `x86_64-linux`
+  checks: the Omarchy activation package (`checks.x86_64-linux.omarchy`) and
+  one check for each script in `checks/`.
+- The `ShellCheck` job verifies the ShellCheck 0.12.0 download against a
+  pinned SHA-256, then checks `bin/dot`, `bin/apply-macos`,
+  `bin/apply-omarchy`, and `bin/lib/common.sh`.
+- The `StyLua` job runs StyLua 2.6.0 as `stylua --check config/` with the
+  root `stylua.toml`.
+
+**macOS E2E (user-agnostic)** (`.github/workflows/macos-e2e-agnostic.yml`)
+runs on `macos-latest` from the Actions tab and on pull requests that touch
+`flake.nix`, `flake.lock`, `hosts/macos.nix`, `modules/home.nix`, `bin/`,
+`config/`, or the workflow file. It runs `bin/apply-macos` as the runner's
+console user, `runner`, then checks the new system, the Ghostty links, and
+the Spotlight shortcut that activation turns off.
 
 **macOS** (`.github/workflows/macos.yml`) builds every
 `darwinConfigurations.<account>.system` on `macos-latest`. It reads the
 account names from `darwinConfigurations`, which today are `austinb` and
 `beyaoju`, so a new entry in `users.macos` is built without editing the
-workflow. It runs every Sunday at 12:00 UTC and from the Actions tab.
-Keeping it off pull requests avoids spending macOS minutes on a private
-repository.
+workflow. It runs only from the Actions tab. Pull requests that touch the
+Mac configuration already build and apply a darwin system in the
+user-agnostic workflow.
 
-**flake.lock** (`.github/workflows/update-flake-lock.yml`) runs every Monday
-at 09:00 UTC and from the Actions tab. It updates the lockfile and opens a
-pull request. That needs **Allow GitHub Actions to create and approve pull
-requests** enabled under Settings → Actions → General → Workflow permissions,
-with workflow token access set to read and write. A pull request opened by
-the action does not run other workflows until it is closed and reopened.
+**Notify CI result** (`.github/workflows/notify-ci-result.yml`) runs when
+`CI`, `macOS`, `macOS E2E`, or `macOS E2E (user-agnostic)` completes. It
+posts the run's result to a webhook, signed with the `GROK_CI_WEBHOOK_SECRET`
+repository secret, and skips the post when that secret is unset. It ignores
+runs for pull requests from forks. The `macOS E2E` workflow exists only on
+the `qa/macos-e2e-per-user-main` branch.
+
+**Update flake.lock** (`.github/workflows/update-flake-lock.yml`) runs every
+Monday at 09:00 UTC and from the Actions tab. It updates the lockfile and
+opens a pull request with the `FLAKE_LOCK_UPDATE_TOKEN` repository secret,
+which holds a fine-grained personal access token or a GitHub App token that
+can write contents and pull requests. A pull request opened with that token
+runs CI. Without the secret, the workflow falls back to `GITHUB_TOKEN`, and
+the pull request runs no CI until you close and reopen it. The fallback also
+needs **Allow GitHub Actions to create and approve pull requests** turned on
+under Settings → Actions → General → Workflow permissions, with workflow
+token access set to read and write.
 
 Run the same Linux checks from a checkout:
 
 ```sh
+bin/dot check
 nix flake check
-nix build --no-link .#homeConfigurations.omarchy.activationPackage
 shellcheck bin/dot bin/apply-macos bin/apply-omarchy bin/lib/common.sh
 stylua --check config/
 ```
 
-`dot check` runs `nix fmt -- --check`, the scripts in `checks/`, and
-`nix flake check --all-systems --no-build`. On a Mac, the system closure for
-the current account is:
+On a Mac, the system closure for the current account is:
 
 ```sh
 nix build --no-link ".#darwinConfigurations.$(id -un).system"
