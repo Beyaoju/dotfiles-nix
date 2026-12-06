@@ -1,0 +1,33 @@
+name: Update flake.lock
+
+# Opens a pull request. Under Settings → Actions → General → Workflow
+# permissions, turn on "Allow GitHub Actions to create and approve pull
+# requests", and allow the token to write repository contents.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lockfile:
+    name: Update flake.lock
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/update-flake-lock@v29
+        with:
+          pr-title: Update flake.lock
+          commit-msg: Update flake.lock
+          pr-body: |
+            Automated flake.lock update. Review the lockfile diff and run `dot check` before applying it on each host the update affects.
+
+            GitHub Actions does not run workflows on a pull request opened by GitHub Actions. Close and reopen this pull request to run CI.
