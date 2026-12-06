@@ -106,11 +106,8 @@ in
     ]
     ++ lib.optionals pkgs.stdenv.isLinux [
       inputs.herdr.packages.${system}.default
-      pkgs.fira-code
       pkgs.git
-      pkgs.maple-mono.truetype
       pkgs.nerd-fonts.hack
-      pkgs.nerd-fonts.symbols-only
       pkgs.wl-clipboard
     ];
 
