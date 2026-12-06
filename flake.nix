@@ -95,7 +95,7 @@
     in
     {
       # bin/apply-* call these with `id -un`, so any account can apply without
-      # being named here. The named outputs below are the accounts CI builds.
+      # being named here. The named outputs below are the accounts CI checks.
       lib = {
         mkDarwin = darwinSystemFor;
         mkOmarchyHome = omarchyHomeFor;

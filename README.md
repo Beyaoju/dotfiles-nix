@@ -91,7 +91,7 @@ as `./bin/dot`.
 | `dot apply` | Builds and activates this host's configuration through `bin/apply-macos` or `bin/apply-omarchy`. |
 | `dot update` | Runs `git pull --ff-only`, then `dot apply`. |
 | `dot doctor` | Compares the live environment with the repository. It exits 1 if any check fails. |
-| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, then `nix flake check --all-systems --no-build`. It changes nothing. |
+| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, the scripts in `checks/`, then `nix flake check --all-systems --no-build`. It changes nothing. |
 | `dot edit` | Opens the repository in `$EDITOR`, or in `nvim` when `$EDITOR` is unset. |
 | `dot help` | Prints usage. `dot` with no arguments does the same. |
 
