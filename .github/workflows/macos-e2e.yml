@@ -61,6 +61,14 @@ jobs:
           sudo visudo -cf "/etc/sudoers.d/qa-$u"
           sudo cp -R "$GITHUB_WORKSPACE" "/Users/$u/dotfiles-nix"
           sudo chown -R "$u" "/Users/$u/dotfiles-nix"
+          # The runner image already owns /opt/homebrew. nix-homebrew
+          # autoMigrate adopts that prefix, then brew runs as this account
+          # and cannot create /opt/homebrew/var/homebrew/locks (Permission
+          # denied). Hand the prefix to the account first. This is a runner
+          # workaround; hosts/macos.nix is unchanged.
+          if [[ -d /opt/homebrew ]]; then
+            sudo chown -R "$u":admin /opt/homebrew
+          fi
 
       - name: Build and switch with bin/apply-macos as that user
         env:
