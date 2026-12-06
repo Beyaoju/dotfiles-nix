@@ -50,13 +50,36 @@
     }:
     let
       users = {
-        macos = "beyaoju";
+        macos = [
+          "austinb"
+          "beyaoju"
+        ];
         omarchy = "beyaoju";
       };
-      macosExtraSpecialArgs = {
-        inherit inputs;
-        username = users.macos;
-      };
+      darwinSystemFor =
+        username:
+        nix-darwin.lib.darwinSystem {
+          system = "aarch64-darwin";
+          specialArgs = {
+            inherit inputs username;
+          };
+          modules = [
+            nix-homebrew.darwinModules.nix-homebrew
+            ./hosts/macos.nix
+            home-manager.darwinModules.home-manager
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                backupFileExtension = "hm-backup";
+                extraSpecialArgs = {
+                  inherit inputs username;
+                };
+                users.${username}.imports = [ ./modules/home.nix ];
+              };
+            }
+          ];
+        };
       omarchyExtraSpecialArgs = {
         inherit inputs;
         username = users.omarchy;
@@ -73,29 +96,12 @@
         ];
       };
 
-      darwinConfigurations.macos = nix-darwin.lib.darwinSystem {
-        system = "aarch64-darwin";
-        specialArgs = macosExtraSpecialArgs;
-        modules = [
-          nix-homebrew.darwinModules.nix-homebrew
-          ./hosts/macos.nix
-          home-manager.darwinModules.home-manager
-          {
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-              backupFileExtension = "hm-backup";
-              extraSpecialArgs = macosExtraSpecialArgs;
-              users.${users.macos}.imports = [ ./modules/home.nix ];
-            };
-          }
-        ];
-      };
+      darwinConfigurations = nixpkgs.lib.genAttrs users.macos darwinSystemFor;
 
-      checks = {
+      checks = nixpkgs.lib.recursiveUpdate {
         x86_64-linux.omarchy = self.homeConfigurations.omarchy.activationPackage;
-        aarch64-darwin.macos = self.darwinConfigurations.macos.system;
-      };
+        aarch64-darwin = nixpkgs.lib.mapAttrs (_username: config: config.system) self.darwinConfigurations;
+      } (import ./checks/all.nix { inherit self nixpkgs; });
 
       formatter = {
         x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt;

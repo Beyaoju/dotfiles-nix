@@ -16,7 +16,7 @@ Usage: dot <command> [args]
 Commands:
   apply    Build and activate this host's configuration
   update   Pull the repository (fast-forward only), then apply
-  check    Check Nix formatting and evaluate both hosts without building
+  check    Check formatting, repo invariants, and evaluate both hosts
   doctor   Report broken links, failing tool configs, shadowed commands,
            and unlinked agent skills
   edit     Open the repository in $EDITOR (default nvim)
@@ -45,6 +45,29 @@ cmd_update() {
   exec "$repo_dir/bin/dot" apply "$@"
 }
 
+run_repo_invariants() {
+  local check
+  local fail=0
+
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf 'python3 is required to run the repo invariant checks in checks/.\n' >&2
+    exit 1
+  fi
+
+  shopt -s nullglob
+  for check in "$repo_dir"/checks/*.py; do
+    if ! python3 "$check" "$repo_dir"; then
+      fail=1
+    fi
+  done
+  shopt -u nullglob
+
+  if [[ "$fail" -ne 0 ]]; then
+    printf 'repo invariants failed\n' >&2
+    exit 1
+  fi
+}
+
 cmd_check() {
   local nix_files=()
   local file
@@ -57,6 +80,7 @@ cmd_check() {
   done < <(git ls-files '*.nix')
 
   nix fmt -- --check "${nix_files[@]}"
+  run_repo_invariants
   nix flake check --all-systems --no-build
 }
 

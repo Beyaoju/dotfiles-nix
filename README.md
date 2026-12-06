@@ -107,14 +107,17 @@ dot apply
 ```
 
 Builds and activates this host's configuration. `dot apply` hands off to
-`bin/apply-macos` or `bin/apply-omarchy`, and those scripts verify the current
-platform and, on Omarchy, the current username before changing anything.
+`bin/apply-macos` or `bin/apply-omarchy`. Those scripts verify the current
+platform. On macOS, apply builds `darwinConfigurations` for the current user.
+On Omarchy, apply checks the current username before changing anything.
 
 **What it does on macOS:**
 
 1. Confirms the platform is macOS and that Nix is available.
 2. Creates `~/.dotfiles` as a link to the checkout when it does not exist.
-3. Builds the nix-darwin system as your user.
+3. Builds `darwinConfigurations.<current user>`. If that account is not in
+   `users.macos`, apply stops and tells you to add it beside the accounts
+   already there.
 4. Requests administrator access only to update the system profile and
    activate the already built closure. Activation installs Homebrew packages,
    applies macOS defaults, and links the Home Manager files.
@@ -181,12 +184,15 @@ with `ok`, `warn`, or `fail`, and the command exits 1 if any check fails.
 dot check
 ```
 
-`dot check` runs `nix fmt -- --check` on every tracked `.nix` file, then
-`nix flake check --all-systems --no-build`. It only reports. To rewrite the
-files it flags, run the formatter directly:
+`dot check` runs `nix fmt -- --check` on every tracked `.nix` file, then every
+invariant in `checks/*.py`, then `nix flake check --all-systems --no-build`.
+The flake check evaluates without building, so the invariants run as scripts
+here. Building checks runs them again as `checks.x86_64-linux.<name>`. Each
+script's error names the fix. It only reports. To rewrite the files the
+formatter flags, run the formatter directly:
 
 ```sh
-nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix
+nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix checks/all.nix
 ```
 
 ### Utility commands
@@ -343,7 +349,11 @@ of breaking startup.
 
 ```text
 flake.nix
-├── darwinConfigurations.macos
+├── darwinConfigurations.austinb
+│   ├── hosts/macos.nix
+│   ├── nix-homebrew
+│   └── modules/home.nix
+├── darwinConfigurations.beyaoju
 │   ├── hosts/macos.nix
 │   ├── nix-homebrew
 │   └── modules/home.nix
@@ -361,11 +371,12 @@ modules/home.nix
 
 | Output | Platform | Activation |
 | --- | --- | --- |
-| `macos` | `aarch64-darwin` | `dot apply` |
+| `austinb`, `beyaoju` | `aarch64-darwin` | `dot apply` selects the configuration named after the current user |
 | `omarchy` | `x86_64-linux` | `dot apply` |
 
-- **Host identities** are declared separately in `flake.nix`: `beyaoju` on both
-  macOS and Omarchy.
+- **Host identities** live in `users` in `flake.nix`. `users.macos` lists every
+  Mac account (`austinb` and `beyaoju`). Add an account to that list; do not
+  replace one account with another. Omarchy is `beyaoju`.
 - **Out-of-store links** point each managed path into the repository, so
   editing either path edits the repository directly. Config-only changes take
   effect without a Home Manager switch. Package and system changes still
@@ -441,7 +452,7 @@ nix flake --help >/dev/null
 
    ```sh
    nix flake check --all-systems --no-build
-   nix build --no-link .#darwinConfigurations.macos.system
+   nix build --no-link ".#darwinConfigurations.$(id -un).system"
    ```
 
 3. **Apply the configuration.** `dot` is not on `PATH` yet, so run it from the
@@ -658,7 +669,7 @@ rex config check
 Build without changing the active generation:
 
 ```sh
-nix build --no-link .#darwinConfigurations.macos.system
+nix build --no-link ".#darwinConfigurations.$(id -un).system"
 nix build --no-link .#homeConfigurations.omarchy.activationPackage
 ```
 
