@@ -1,8 +1,15 @@
 name: Update flake.lock
 
-# Opens a pull request. Under Settings → Actions → General → Workflow
-# permissions, turn on "Allow GitHub Actions to create and approve pull
-# requests", and allow the token to write repository contents.
+# Opens a pull request with the token in the FLAKE_LOCK_UPDATE_TOKEN
+# repository secret: a fine-grained personal access token scoped to this
+# repository, with Contents and Pull requests set to read and write.
+# GitHub runs no workflows on a pull request opened with GITHUB_TOKEN, so
+# that token is what makes CI run on the update.
+#
+# Without the secret, the workflow falls back to GITHUB_TOKEN. That needs
+# Settings → Actions → General → Workflow permissions set to allow the
+# token to write repository contents and to create pull requests, and CI
+# then runs only after someone closes and reopens the pull request.
 on:
   workflow_dispatch:
   schedule:
@@ -21,13 +28,14 @@ jobs:
     name: Update flake.lock
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: DeterminateSystems/nix-installer-action@v23
-      - uses: DeterminateSystems/update-flake-lock@v29
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
         with:
+          token: ${{ secrets.FLAKE_LOCK_UPDATE_TOKEN || github.token }}
           pr-title: Update flake.lock
           commit-msg: Update flake.lock
           pr-body: |
             Automated flake.lock update. Review the lockfile diff and run `dot check` before applying it on each host the update affects.
 
-            GitHub Actions does not run workflows on a pull request opened by GitHub Actions. Close and reopen this pull request to run CI.
+            If no CI checks appear on this pull request, the `FLAKE_LOCK_UPDATE_TOKEN` secret is not set and the workflow opened it with GITHUB_TOKEN. Close and reopen it to run CI.
