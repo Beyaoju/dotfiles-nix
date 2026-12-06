@@ -713,8 +713,8 @@ the `qa/macos-e2e-per-user-main` branch.
 **Update flake.lock** (`.github/workflows/update-flake-lock.yml`) runs every
 Monday at 09:00 UTC and from the Actions tab. It updates the lockfile and
 opens a pull request with the `FLAKE_LOCK_UPDATE_TOKEN` repository secret,
-which holds a fine-grained personal access token or a GitHub App token that
-can write contents and pull requests. A pull request opened with that token
+which holds a fine-grained personal access token scoped to this repository
+that can write contents and pull requests. A pull request opened with that token
 runs CI. Without the secret, the workflow falls back to `GITHUB_TOKEN`, and
 the pull request runs no CI until you close and reopen it. The fallback also
 needs **Allow GitHub Actions to create and approve pull requests** turned on
