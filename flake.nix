@@ -80,21 +80,28 @@
             }
           ];
         };
-      omarchyExtraSpecialArgs = {
-        inherit inputs;
-        username = users.omarchy;
-      };
-      omarchyPkgs = nixpkgs.legacyPackages.x86_64-linux;
+      omarchyHomeFor =
+        username:
+        home-manager.lib.homeManagerConfiguration {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          extraSpecialArgs = {
+            inherit inputs username;
+          };
+          modules = [
+            ./modules/home.nix
+            ./hosts/omarchy.nix
+          ];
+        };
     in
     {
-      homeConfigurations.omarchy = home-manager.lib.homeManagerConfiguration {
-        pkgs = omarchyPkgs;
-        extraSpecialArgs = omarchyExtraSpecialArgs;
-        modules = [
-          ./modules/home.nix
-          ./hosts/omarchy.nix
-        ];
+      # bin/apply-* call these with `id -un`, so any account can apply without
+      # being named here. The named outputs below are the accounts CI builds.
+      lib = {
+        mkDarwin = darwinSystemFor;
+        mkOmarchyHome = omarchyHomeFor;
       };
+
+      homeConfigurations.omarchy = omarchyHomeFor users.omarchy;
 
       darwinConfigurations = nixpkgs.lib.genAttrs users.macos darwinSystemFor;
 
