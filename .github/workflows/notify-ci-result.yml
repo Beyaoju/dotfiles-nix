@@ -2,13 +2,17 @@ name: Notify CI result
 
 # workflow_run runs only from the copy of this file on the default branch,
 # and only after that branch has the secret GROK_CI_WEBHOOK_SECRET.
+# Each entry under workflows must equal the `name:` of a watched workflow.
+# "macOS E2E" lives on branch qa/macos-e2e-per-user-main, not on main.
+# Runs from fork PRs are skipped, so no signed payload carries a fork's
+# branch or SHA.
 on:
   workflow_run:
     workflows:
       - CI
       - macOS
       - macOS E2E
-      - Spotlight hotkey validation
+      - macOS E2E (user-agnostic)
     types:
       - completed
 
@@ -17,6 +21,7 @@ permissions: {}
 jobs:
   notify:
     name: Notify
+    if: github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
