@@ -51,7 +51,7 @@ return {
         },
       },
       presets = {
-        bottom_search = true,   -- / and ? stay on the bottom line
+        bottom_search = true, -- / and ? stay on the bottom line
         command_palette = true, -- completion menu docks under the : popup
         long_message_to_split = true,
       },
@@ -59,14 +59,37 @@ return {
     -- LazyVim puts these under <leader>sn, but <leader>s is Snacks grep here,
     -- so the prefix would stall every search by 'timeoutlen'. <leader>m is free.
     keys = {
-      { '<S-Enter>', function() require('noice').redirect(vim.fn.getcmdline()) end, mode = 'c', desc = 'Redirect Cmdline' },
+      {
+        '<S-Enter>',
+        function() require('noice').redirect(vim.fn.getcmdline()) end,
+        mode = 'c',
+        desc = 'Redirect Cmdline',
+      },
       { '<leader>ml', function() require('noice').cmd('last') end, desc = 'Noice Last Message' },
       { '<leader>mh', function() require('noice').cmd('history') end, desc = 'Noice History' },
       { '<leader>ma', function() require('noice').cmd('all') end, desc = 'Noice All' },
       { '<leader>md', function() require('noice').cmd('dismiss') end, desc = 'Dismiss All' },
       { '<leader>mp', function() require('noice').cmd('pick') end, desc = 'Noice Picker' },
-      { '<c-f>', function() if not require('noice.lsp').scroll(4) then return '<c-f>' end end, silent = true, expr = true, desc = 'Scroll Forward', mode = { 'i', 'n', 's' } },
-      { '<c-b>', function() if not require('noice.lsp').scroll(-4) then return '<c-b>' end end, silent = true, expr = true, desc = 'Scroll Backward', mode = { 'i', 'n', 's' } },
+      {
+        '<c-f>',
+        function()
+          if not require('noice.lsp').scroll(4) then return '<c-f>' end
+        end,
+        silent = true,
+        expr = true,
+        desc = 'Scroll Forward',
+        mode = { 'i', 'n', 's' },
+      },
+      {
+        '<c-b>',
+        function()
+          if not require('noice.lsp').scroll(-4) then return '<c-b>' end
+        end,
+        silent = true,
+        expr = true,
+        desc = 'Scroll Backward',
+        mode = { 'i', 'n', 's' },
+      },
     },
     config = function(_, opts)
       -- noice replays messages from before it loaded, which is noisy while

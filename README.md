@@ -70,6 +70,7 @@ The first apply puts `dot` on `PATH`. Open a new shell to pick it up. Running
 ├── modules/home.nix      # Shared packages, programs, and links
 ├── flake.nix             # Inputs, host users, outputs, checks, and formatter
 ├── flake.lock            # Pinned inputs
+├── .github/workflows/    # Linux CI, the weekly macOS build, flake.lock updates
 ├── AGENTS.md             # Instructions for AI agents
 ├── CLAUDE.md             # Imports AGENTS.md for Claude Code
 └── README.md             # This file
@@ -128,8 +129,8 @@ system-managed certificate trust.
 **What it does on Omarchy:**
 
 1. Confirms the platform is Linux and that Nix is available.
-2. Confirms the current user is `beyaoju`, matching the declaration in
-   `flake.nix`.
+2. Reads the current user with `id -un` and refuses root. The configuration
+   is built for that account, so no account name is required in `flake.nix`.
 3. Creates the stable `~/.dotfiles` alias.
 4. Builds the pinned Home Manager generation, preserves colliding files with
    the suffix `hm-backup`, and activates it.
@@ -371,12 +372,13 @@ modules/home.nix
 
 | Output | Platform | Activation |
 | --- | --- | --- |
-| `austinb`, `beyaoju` | `aarch64-darwin` | `dot apply` selects the configuration named after the current user |
-| `omarchy` | `x86_64-linux` | `dot apply` |
+| `austinb`, `beyaoju` | `aarch64-darwin` | Built by CI. `dot apply` builds `lib.mkDarwin "<current user>"`, which is the same derivation for these two |
+| `omarchy` | `x86_64-linux` | Built by CI. `dot apply` builds `lib.mkOmarchyHome "<current user>"` |
 
-- **Host identities** live in `users` in `flake.nix`. `users.macos` lists every
-  Mac account (`austinb` and `beyaoju`). Add an account to that list; do not
-  replace one account with another. Omarchy is `beyaoju`.
+- **Accounts** are not hardcoded. `bin/apply-macos` and `bin/apply-omarchy`
+  pass `id -un` to `lib.mkDarwin` and `lib.mkOmarchyHome`, and the home
+  directory follows as `/Users/<name>` or `/home/<name>`. `users` in
+  `flake.nix` only names the accounts that CI builds as named outputs.
 - **Out-of-store links** point each managed path into the repository, so
   editing either path edits the repository directly. Config-only changes take
   effect without a Home Manager switch. Package and system changes still
@@ -480,8 +482,8 @@ nix flake --help >/dev/null
    cd ~/src/dotfiles
    ```
 
-   `dot apply` expects the current Omarchy user to be `beyaoju`, matching the
-   declaration in `flake.nix`.
+   `dot apply` configures whichever account runs it. Run it as yourself, not
+   under sudo.
 
 2. **Optionally evaluate without activating.**
 
@@ -660,6 +662,57 @@ bundle and read its config through the managed link. `dot doctor` runs
 ```sh
 command -v rex
 rex config check
+```
+
+### Continuous integration
+
+GitHub Actions runs three workflows.
+
+**Linux CI** (`.github/workflows/ci.yml`) runs on every pull request and on
+every push to `main`, on `ubuntu-latest`:
+
+- `nix flake check` builds the `x86_64-linux` checks: the Omarchy activation
+  package (`checks.x86_64-linux.omarchy`) and the account invariant
+  (`checks.x86_64-linux.macos-users`). The `aarch64-darwin` checks are the
+  nix-darwin systems for `austinb` and `beyaoju`. Those need a Mac, so the
+  macOS workflow builds them.
+- `nix build --no-link .#homeConfigurations.omarchy.activationPackage` builds
+  the Omarchy activation package. `checks.x86_64-linux.omarchy` is that same
+  package.
+- ShellCheck 0.12.0 covers `bin/dot`, `bin/apply-macos`, `bin/apply-omarchy`,
+  and `bin/lib/common.sh`.
+- StyLua 2.6.0 runs `stylua --check config/` with the root `stylua.toml`.
+
+**macOS** (`.github/workflows/macos.yml`) builds every
+`darwinConfigurations.<account>.system` on `macos-latest`. It reads the
+account names from `darwinConfigurations`, which today are `austinb` and
+`beyaoju`, so a new entry in `users.macos` is built without editing the
+workflow. It runs every Sunday at 12:00 UTC and from the Actions tab.
+Keeping it off pull requests avoids spending macOS minutes on a private
+repository.
+
+**flake.lock** (`.github/workflows/update-flake-lock.yml`) runs every Monday
+at 09:00 UTC and from the Actions tab. It updates the lockfile and opens a
+pull request. That needs **Allow GitHub Actions to create and approve pull
+requests** enabled under Settings → Actions → General → Workflow permissions,
+with workflow token access set to read and write. A pull request opened by
+the action does not run other workflows until it is closed and reopened.
+
+Run the same Linux checks from a checkout:
+
+```sh
+nix flake check
+nix build --no-link .#homeConfigurations.omarchy.activationPackage
+shellcheck bin/dot bin/apply-macos bin/apply-omarchy bin/lib/common.sh
+stylua --check config/
+```
+
+`dot check` runs `nix fmt -- --check`, the scripts in `checks/`, and
+`nix flake check --all-systems --no-build`. On a Mac, the system closure for
+the current account is:
+
+```sh
+nix build --no-link ".#darwinConfigurations.$(id -un).system"
 ```
 
 ## Advanced usage
