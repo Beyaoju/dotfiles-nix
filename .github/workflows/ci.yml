@@ -10,43 +10,46 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a PR supersedes the old run. Every push to main gets its own run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   nix:
     name: Nix (Linux)
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
-      id-token: write
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - uses: DeterminateSystems/nix-installer-action@v23
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
         with:
           # GitHub Actions cache only. FlakeHub needs a token this repo does not have.
           use-flakehub: false
           use-gha-cache: true
-      # aarch64-darwin checks are the nix-darwin systems, one per Mac account
-      # (austinb and beyaoju). macos.yml builds those. This runner builds
-      # checks.x86_64-linux, including omarchy and macos-users.
-      - name: Check the Linux system
+      # Formatting, the checks/ invariants, and evaluation of every system,
+      # including the aarch64-darwin ones, without building.
+      - name: Check formatting, repo invariants, and every system
+        run: bin/dot check
+      # Builds checks.x86_64-linux, including omarchy and macos-users.
+      # macos-e2e-agnostic.yml builds a darwin system on pull requests that
+      # touch the Mac config. macos.yml builds every account on demand.
+      - name: Build the Linux checks
         run: nix flake check --print-build-logs
-      - name: Build the Omarchy activation package
-        run: nix build --no-link --print-build-logs .#homeConfigurations.omarchy.activationPackage
 
   shellcheck:
     name: ShellCheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install ShellCheck
         env:
           SHELLCHECK_VERSION: "0.12.0"
+          SHELLCHECK_SHA256: "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
         run: |
           curl -fsSL -o shellcheck.tar.xz \
             "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  shellcheck.tar.xz" | sha256sum -c -
           tar -xJf shellcheck.tar.xz
           sudo install "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
           shellcheck --version
@@ -56,9 +59,10 @@ jobs:
   stylua:
     name: StyLua
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: JohnnyMorganz/stylua-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
         with:
           token: ${{ github.token }}
           version: 2.6.0
