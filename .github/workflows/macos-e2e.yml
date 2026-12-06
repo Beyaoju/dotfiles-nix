@@ -108,18 +108,15 @@ jobs:
           test -e "/Users/$u/.config/ghostty/platform.conf"
           # Home Manager links the home path at the generation in the Nix
           # store. mkOutOfStoreSymlink makes that store path a symlink to
-          # ~/.dotfiles, so one readlink stops in the store. Resolve it.
+          # ~/.dotfiles. realpath follows ~/.dotfiles to the checkout.
           link=$(readlink "/Users/$u/.config/ghostty/platform.conf")
+          out_of_store=$(readlink "$link")
           resolved=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "/Users/$u/.config/ghostty/platform.conf")
           printf 'platform.conf -> %s\n' "$link"
+          printf 'store link -> %s\n' "$out_of_store"
           printf 'platform.conf resolves to %s\n' "$resolved"
-          case "$resolved" in
-            "/Users/$u/.dotfiles/config/ghostty/macos.conf") ;;
-            *)
-              printf 'platform.conf does not resolve to config/ghostty/macos.conf\n' >&2
-              exit 1
-              ;;
-          esac
+          test "$out_of_store" = "/Users/$u/.dotfiles/config/ghostty/macos.conf"
+          test "$resolved" = "/Users/$u/dotfiles-nix/config/ghostty/macos.conf"
 
           # nix-homebrew migrates /opt/homebrew to this account, so ask brew
           # as that user. Formulae and casks are the lists in hosts/macos.nix.
