@@ -106,12 +106,17 @@ jobs:
           test -e "/Users/$u/.config/ghostty/config"
           test -L "/Users/$u/.config/ghostty/platform.conf"
           test -e "/Users/$u/.config/ghostty/platform.conf"
-          target=$(readlink "/Users/$u/.config/ghostty/platform.conf")
-          printf 'platform.conf -> %s\n' "$target"
-          case "$target" in
-            */.dotfiles/config/ghostty/macos.conf) ;;
+          # Home Manager links the home path at the generation in the Nix
+          # store. mkOutOfStoreSymlink makes that store path a symlink to
+          # ~/.dotfiles, so one readlink stops in the store. Resolve it.
+          link=$(readlink "/Users/$u/.config/ghostty/platform.conf")
+          resolved=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "/Users/$u/.config/ghostty/platform.conf")
+          printf 'platform.conf -> %s\n' "$link"
+          printf 'platform.conf resolves to %s\n' "$resolved"
+          case "$resolved" in
+            "/Users/$u/.dotfiles/config/ghostty/macos.conf") ;;
             *)
-              printf 'platform.conf does not point at config/ghostty/macos.conf\n' >&2
+              printf 'platform.conf does not resolve to config/ghostty/macos.conf\n' >&2
               exit 1
               ;;
           esac
