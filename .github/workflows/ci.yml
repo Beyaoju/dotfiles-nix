@@ -8,10 +8,13 @@ on:
 permissions:
   contents: read
 
+# A pull request's runs share one group, so a new push cancels the older run.
+# A push to main gets a group of its own commit. GitHub cancels a run that is
+# still waiting when a newer one joins its group, so a shared group would drop
+# runs when several pushes land together.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # A new push to a PR supersedes the old run. Every push to main gets its own run.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   nix:

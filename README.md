@@ -673,7 +673,8 @@ opens a pull request when one has a new release.
 
 **CI** (`.github/workflows/ci.yml`) runs on every pull request and on every
 push to `main`, on `ubuntu-latest`. A new push to a pull request cancels that
-pull request's older run. A push to `main` does not cancel a run in progress.
+pull request's older run. Each push to `main` gets its own run, so every
+commit on `main` has a result.
 
 - The `Nix (Linux)` job runs `bin/dot check`, which runs `nix fmt -- --check`,
   the scripts in `checks/`, and `nix flake check --all-systems --no-build`.
