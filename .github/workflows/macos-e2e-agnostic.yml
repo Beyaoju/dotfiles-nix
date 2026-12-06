@@ -1,17 +1,11 @@
 name: macOS E2E (user-agnostic)
 
-# DRAFT from QA. Not committed, not run. Eng owns landing it.
-#
 # Runs the real bin/apply-macos as the runner's console user `runner`. No test
 # accounts are created: apply-macos builds lib.mkDarwin "$(id -un)", so the
 # account that owns the GUI session is the account that gets configured. That
 # lets one job prove the switch, the persisted Spotlight hotkey state, and the
 # live WindowServer effect of the shipped postActivation, with no command
 # extraction or username swapping.
-#
-# Needs the prototype change (lib.mkDarwin, lib.mkOmarchyHome, current_user in
-# bin/lib/common.sh). Probe and assertions are reused from
-# spotlight-hotkey-validation.yml (PR #9).
 
 on:
   workflow_dispatch:
@@ -22,6 +16,7 @@ on:
       - hosts/macos.nix
       - modules/home.nix
       - bin/**
+      - config/**
       - .github/workflows/macos-e2e-agnostic.yml
 
 permissions:
@@ -40,22 +35,18 @@ jobs:
     name: Apply as the console user, then check Spotlight live
     runs-on: macos-latest
     timeout-minutes: 120
-    permissions:
-      contents: read
-      actions: write
-      id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
         with:
           extra-conf: |
             trusted-users = root runner
 
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
         with:
           use-flakehub: false
           use-gha-cache: true
@@ -223,8 +214,8 @@ jobs:
         run: |
           echo "Tested SHA: $(git rev-parse HEAD)"
           echo "Applying as: $(id -un)"
-          # The image's Homebrew prefix already belongs to runner, so the
-          # chown workaround from macos-e2e.yml is not needed here.
+          # The image's Homebrew prefix already belongs to runner, the
+          # account that applies, so it needs no chown first.
           ls -ld /opt/homebrew || true
           bin/apply-macos 2>&1 | tee "$RUNNER_TEMP/apply.log"
 
