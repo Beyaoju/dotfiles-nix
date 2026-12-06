@@ -26,7 +26,8 @@ if ! names=$(
 ); then
   exit 1
 fi
-if ! printf '%s\n' "$names" | grep -qx -- "$username"; then
+# grep -q in a pipe is racy under pipefail (SC2337). A here-string is the same lines.
+if ! grep -qx -- "$username" <<< "$names"; then
   printf 'No macOS configuration for %s.\n' "$username" >&2
   printf 'Add the account to users.macos in flake.nix, beside the accounts already there.\n' >&2
   printf 'Do not replace an existing account. Each Mac builds darwinConfigurations.<that account>.\n' >&2

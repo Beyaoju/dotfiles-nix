@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build nix-darwin system
+    name: Build nix-darwin systems
     runs-on: macos-latest
     permissions:
       contents: read
@@ -29,6 +29,26 @@ jobs:
         with:
           use-flakehub: false
           use-gha-cache: true
-      # darwinConfigurations.macos is aarch64-darwin, which macos-latest provides.
-      - name: Build the macOS system
-        run: nix build --no-link --print-build-logs .#darwinConfigurations.macos.system
+      # One configuration per users.macos account, generated with lib.genAttrs.
+      # Building them on one runner shares the store. These are the
+      # aarch64-darwin flake checks; Linux CI does not build them.
+      - name: Build every darwin configuration
+        run: |
+          if ! names=$(
+            nix eval --raw .#darwinConfigurations \
+              --apply 'configs: builtins.concatStringsSep "\n" (builtins.attrNames configs)'
+          ); then
+            exit 1
+          fi
+          if [[ -z "$names" ]]; then
+            printf 'darwinConfigurations has no accounts.\n' >&2
+            exit 1
+          fi
+          while IFS= read -r name; do
+            if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              printf 'Refusing to build a darwin configuration named %s\n' "$name" >&2
+              exit 1
+            fi
+            printf 'Building darwinConfigurations.%s\n' "$name"
+            nix build --no-link --print-build-logs ".#darwinConfigurations.${name}.system"
+          done <<< "$names"

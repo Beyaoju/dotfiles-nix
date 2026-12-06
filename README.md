@@ -670,19 +670,25 @@ GitHub Actions runs three workflows.
 **Linux CI** (`.github/workflows/ci.yml`) runs on every pull request and on
 every push to `main`, on `ubuntu-latest`:
 
-- `nix flake check` builds `checks.x86_64-linux.omarchy` on that runner. The
-  `aarch64-darwin` check is the nix-darwin system, so the macOS workflow
-  builds it.
+- `nix flake check` builds the `x86_64-linux` checks: the Omarchy activation
+  package (`checks.x86_64-linux.omarchy`) and the account invariant
+  (`checks.x86_64-linux.macos-users`). The `aarch64-darwin` checks are the
+  nix-darwin systems for `austinb` and `beyaoju`. Those need a Mac, so the
+  macOS workflow builds them.
 - `nix build --no-link .#homeConfigurations.omarchy.activationPackage` builds
-  the Omarchy activation package. The Linux check is that same package.
+  the Omarchy activation package. `checks.x86_64-linux.omarchy` is that same
+  package.
 - ShellCheck 0.12.0 covers `bin/dot`, `bin/apply-macos`, `bin/apply-omarchy`,
   and `bin/lib/common.sh`.
 - StyLua 2.6.0 runs `stylua --check config/` with the root `stylua.toml`.
 
-**macOS** (`.github/workflows/macos.yml`) builds
-`darwinConfigurations.macos.system` on `macos-latest`. It runs every Sunday
-at 12:00 UTC and from the Actions tab. Keeping it off pull requests avoids
-spending macOS minutes on a private repository.
+**macOS** (`.github/workflows/macos.yml`) builds every
+`darwinConfigurations.<account>.system` on `macos-latest`. It reads the
+account names from `darwinConfigurations`, which today are `austinb` and
+`beyaoju`, so a new entry in `users.macos` is built without editing the
+workflow. It runs every Sunday at 12:00 UTC and from the Actions tab.
+Keeping it off pull requests avoids spending macOS minutes on a private
+repository.
 
 **flake.lock** (`.github/workflows/update-flake-lock.yml`) runs every Monday
 at 09:00 UTC and from the Actions tab. It updates the lockfile and opens a
@@ -700,11 +706,12 @@ shellcheck bin/dot bin/apply-macos bin/apply-omarchy bin/lib/common.sh
 stylua --check config/
 ```
 
-`dot check` runs `nix fmt -- --check` and
-`nix flake check --all-systems --no-build`. On a Mac, the system closure is:
+`dot check` runs `nix fmt -- --check`, the scripts in `checks/`, and
+`nix flake check --all-systems --no-build`. On a Mac, the system closure for
+the current account is:
 
 ```sh
-nix build --no-link .#darwinConfigurations.macos.system
+nix build --no-link ".#darwinConfigurations.$(id -un).system"
 ```
 
 ## Advanced usage

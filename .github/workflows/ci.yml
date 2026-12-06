@@ -28,8 +28,9 @@ jobs:
           # GitHub Actions cache only. FlakeHub needs a token this repo does not have.
           use-flakehub: false
           use-gha-cache: true
-      # checks.aarch64-darwin.macos builds the nix-darwin system, so it runs
-      # in macos.yml. On this runner, flake check builds checks.x86_64-linux.
+      # aarch64-darwin checks are the nix-darwin systems, one per Mac account
+      # (austinb and beyaoju). macos.yml builds those. This runner builds
+      # checks.x86_64-linux, including omarchy and macos-users.
       - name: Check the Linux system
         run: nix flake check --print-build-logs
       - name: Build the Omarchy activation package
