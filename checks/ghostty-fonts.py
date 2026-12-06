@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Font packages follow the shared Ghostty font-family.
 
-90f67dd switched the shared font to JetBrains Mono and updated the Mac
-package list, then left Fira Code, Maple Mono, and Symbols Nerd Font in the
-Linux list. This fails when a font package is not the configured family
-(or Hack, which is kept on purpose) or when the Mac does not install the
+Fails when hosts/macos.nix or modules/home.nix installs a font package other
+than the configured family or Hack, or when the Mac does not install the
 configured family.
 """
 
@@ -23,13 +21,9 @@ FAMILY_PACKAGE = {
     "Symbols Nerd Font Mono": "symbols-only",
 }
 
-# Hack is the editor font. b8c50cc kept it when the terminal font changed,
-# and 90f67dd did not remove it. It is not required to match font-family.
-EXTRA_PACKAGES = {"hack"}
+EDITOR_FONTS = {"hack"}
 
-PACKAGE_RE = re.compile(
-    r"pkgs\.(?:(fira-code)|(maple-mono)(?:\.truetype)?|nerd-fonts\.(hack|symbols-only|jetbrains-mono))"
-)
+PACKAGE_RE = re.compile(r"pkgs\.(?:nerd-fonts\.([\w-]+)|(fira-code|maple-mono)(?![\w-]))")
 
 
 def repo_root() -> Path:
@@ -93,7 +87,7 @@ def main() -> None:
         )
         finish(errors)
 
-    allowed = {package} | EXTRA_PACKAGES
+    allowed = {package} | EDITOR_FONTS
     darwin_packages = packages_in(macos)
     linux_packages = packages_in(home)
 
@@ -114,8 +108,7 @@ def main() -> None:
         errors.append(
             f'config/ghostty/config sets font-family to "{family}" '
             f"(package {package}). These font packages do not provide it, so "
-            "Ghostty never uses them. 90f67dd removed the old fonts from the "
-            "Mac list and left the Linux copies in modules/home.nix:\n"
+            "Ghostty never uses them:\n"
             + "\n".join(extras)
             + "\nRemove each package from the file listed above. Hack "
             "(pkgs.nerd-fonts.hack) may "
