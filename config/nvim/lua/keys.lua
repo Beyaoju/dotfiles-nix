@@ -24,8 +24,7 @@ vim.keymap.set('v', '<A-k>', ":m '<-2<CR>gv=gv", { desc = 'Move Selection Up' })
 -- mint:unit covers services/controllers/mint, ultra:unit everything else;
 -- the wrong project runs zero tests and looks like a silent pass.
 local function jest_project(file)
-  local is_mint = file:match('/src/services/') or file:match('/src/controllers/')
-      or file:match('/mint/')
+  local is_mint = file:match('/src/services/') or file:match('/src/controllers/') or file:match('/mint/')
   return is_mint and 'mint:unit' or 'ultra:unit'
 end
 
@@ -46,8 +45,7 @@ local function run_jest(args)
     last_term:close()
   end
   last_term = Snacks.terminal.open(
-    ('npx jest --selectProjects %s --coverage=false %s'):format(
-      jest_project(vim.fn.expand('%:p')), args),
+    ('npx jest --selectProjects %s --coverage=false %s'):format(jest_project(vim.fn.expand('%:p')), args),
     { auto_close = false, win = { position = 'bottom', height = 0.4 } }
   )
 end
@@ -85,6 +83,5 @@ end, { desc = 'Run test file (jest)' })
 vim.keymap.set('n', '<leader>tn', function()
   local name = vim.fn.input('Test name: ')
   if name == '' then return end
-  run_jest(('%s -t %s'):format(
-    vim.fn.shellescape(vim.fn.expand('%:p')), vim.fn.shellescape(name)))
+  run_jest(('%s -t %s'):format(vim.fn.shellescape(vim.fn.expand('%:p')), vim.fn.shellescape(name)))
 end, { desc = 'Run test by name (jest)' })
