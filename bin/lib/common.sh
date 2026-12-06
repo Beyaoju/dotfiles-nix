@@ -48,3 +48,41 @@ ensure_dotfiles_link() {
   ln -s "$repo_dir" "$link_path"
   printf 'Linked %s -> %s\n' "$link_path" "$repo_dir"
 }
+
+# Prints the account to configure, which is the user running the script. The
+# scripts call sudo themselves where needed, so running one under sudo would
+# configure root.
+current_user() {
+  local username home
+  username=$(id -un)
+
+  if [[ "$username" == root ]]; then
+    printf 'Run this as the account to configure, not as root or under sudo.\n' >&2
+    return 1
+  fi
+  # The name is spliced into a Nix expression by user_drv.
+  if [[ ! "$username" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    printf 'Refusing to configure this username: %s\n' "$username" >&2
+    return 1
+  fi
+
+  # modules/home.nix derives the home directory from the name.
+  case $(uname -s) in
+    Darwin) home="/Users/$username" ;;
+    *) home="/home/$username" ;;
+  esac
+  if [[ "$HOME" != "$home" ]]; then
+    printf 'This configuration expects HOME to be %s, but it is %s.\n' "$home" "$HOME" >&2
+    return 1
+  fi
+
+  printf '%s\n' "$username"
+}
+
+# Prints the .drv path of `(lib.<builder> "<username>").<attr>` from the flake
+# in the current directory. Evaluation stays pure: the name is an argument,
+# not an environment variable.
+user_drv() {
+  local builder=$1 username=$2 attr=$3
+  nix eval --raw .#lib --apply "lib: (lib.${builder} \"${username}\").${attr}.drvPath"
+}
