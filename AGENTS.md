@@ -67,7 +67,7 @@ dot help         # print usage, the same as dot with no arguments
 ## Conventions
 
 - Put a Ghostty key in `config/ghostty/config` only when both hosts' Ghostty builds accept it. Ghostty treats an unknown key as a hard error and does not start, so a key that one build lacks goes in `macos.conf` or `omarchy.conf`.
-- macOS accounts are the list `users.macos` in `flake.nix` (`austinb` and `beyaoju`). `dot apply` builds `darwinConfigurations` for the current user. Add an account to the list; do not replace one account with another.
+- `dot apply` builds `lib.mkDarwin` or `lib.mkOmarchyHome` for `id -un`, so any account can apply without an edit. `users.macos` in `flake.nix` (`austinb` and `beyaoju`) lists the named outputs CI builds. Add an account to the list; do not replace one account with another.
 - Put a package in `home.packages`, or in its `lib.optionals pkgs.stdenv.isLinux` list when only Omarchy needs it. Use `homebrew.brews` or `homebrew.casks` when Homebrew is the natural source on macOS, as it is for Ghostty and for Herdr's Homebrew Core bottle.
 - Keep Apple's system Git on macOS. It honors system-managed certificate authorities, which is why `pkgs.git` sits in the Linux-only list.
 - Write GitHub inputs as `git+https://github.com/<owner>/<repo>?ref=...&shallow=1`. Managed networks block the archive downloads that `github:` URLs use.
