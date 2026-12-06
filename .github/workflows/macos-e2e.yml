@@ -106,16 +106,27 @@ jobs:
           test -e "/Users/$u/.config/ghostty/config"
           test -L "/Users/$u/.config/ghostty/platform.conf"
           test -e "/Users/$u/.config/ghostty/platform.conf"
-          # Home Manager links the home path at the generation in the Nix
-          # store. mkOutOfStoreSymlink makes that store path a symlink to
-          # ~/.dotfiles. realpath follows ~/.dotfiles to the checkout.
-          link=$(readlink "/Users/$u/.config/ghostty/platform.conf")
-          out_of_store=$(readlink "$link")
+          # The home path links at the Home Manager generation, which links
+          # at the mkOutOfStoreSymlink output, which links at ~/.dotfiles.
+          # realpath then follows ~/.dotfiles into the checkout.
+          cursor="/Users/$u/.config/ghostty/platform.conf"
+          expected="/Users/$u/.dotfiles/config/ghostty/macos.conf"
+          found=0
+          printf 'platform.conf link chain:\n'
+          while [[ -L "$cursor" ]]; do
+            next=$(readlink "$cursor")
+            printf '  %s -> %s\n' "$cursor" "$next"
+            if [[ "$next" == "$expected" ]]; then
+              found=1
+            fi
+            case "$next" in
+              /*) cursor="$next" ;;
+              *) cursor="$(dirname "$cursor")/$next" ;;
+            esac
+          done
           resolved=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "/Users/$u/.config/ghostty/platform.conf")
-          printf 'platform.conf -> %s\n' "$link"
-          printf 'store link -> %s\n' "$out_of_store"
           printf 'platform.conf resolves to %s\n' "$resolved"
-          test "$out_of_store" = "/Users/$u/.dotfiles/config/ghostty/macos.conf"
+          test "$found" -eq 1
           test "$resolved" = "/Users/$u/dotfiles-nix/config/ghostty/macos.conf"
 
           # nix-homebrew migrates /opt/homebrew to this account, so ask brew
