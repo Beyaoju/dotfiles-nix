@@ -1,7 +1,8 @@
 name: macOS
 
-# macos-latest minutes are billed on a private repository, so this does not
-# run on pull requests. Start it from the Actions tab, or wait for Sunday.
+# This repository is public, so macOS minutes are not billed. Pull requests
+# run macos-e2e.yml, which builds and switches. This job only builds, on
+# Sunday and from the Actions tab.
 on:
   workflow_dispatch:
   schedule:
