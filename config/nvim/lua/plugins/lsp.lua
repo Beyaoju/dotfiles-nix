@@ -104,17 +104,27 @@ return {
         end,
       })
 
-      vim.keymap.set('n', '<leader>ih', function()
-        vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), { bufnr = 0 })
-      end, { desc = 'Toggle Inlay Hints' })
+      vim.keymap.set(
+        'n',
+        '<leader>ih',
+        function()
+          vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), { bufnr = 0 })
+        end,
+        { desc = 'Toggle Inlay Hints' }
+      )
 
       -- these render through the Snacks picker, but they are LSP navigation, so
       -- they belong here. plain keymap.set rather than a lazy.nvim `keys` table:
       -- `keys` on this spec would turn lspconfig itself into a lazy plugin and
       -- no server would attach until one of them was pressed.
-      vim.keymap.set('n', 'gd', function()
-        Snacks.picker.lsp_definitions()
-      end, { desc = 'Goto Definition' })
+      vim.keymap.set(
+        'n',
+        'gd',
+        function()
+          Snacks.picker.lsp_definitions()
+        end,
+        { desc = 'Goto Definition' }
+      )
 
       vim.keymap.set('n', 'grr', function()
         Snacks.picker.lsp_references({

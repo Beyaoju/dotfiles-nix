@@ -6,12 +6,12 @@ return {
     version = '*',
     opts = {
       mappings = {
-        add = 'gsa',            -- gsaiw" -> surround inner word with quotes
-        delete = 'gsd',         -- gsd"
-        replace = 'gsr',        -- gsr"'
-        find = 'gsf',           -- find surrounding to the right
-        find_left = 'gsF',      -- find surrounding to the left
-        highlight = 'gsh',      -- highlight surrounding
+        add = 'gsa', -- gsaiw" -> surround inner word with quotes
+        delete = 'gsd', -- gsd"
+        replace = 'gsr', -- gsr"'
+        find = 'gsf', -- find surrounding to the right
+        find_left = 'gsF', -- find surrounding to the left
+        highlight = 'gsh', -- highlight surrounding
         update_n_lines = 'gsn', -- change how far mini.surround searches
       },
     },
