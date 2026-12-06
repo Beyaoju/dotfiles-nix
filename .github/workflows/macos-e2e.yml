@@ -1,0 +1,135 @@
+name: macOS E2E
+
+# Build and switch darwinConfigurations.<user> on a GitHub-hosted Mac.
+# Checks out the pull request head, not the merge commit, and runs
+# bin/apply-macos as that macOS account.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  switch:
+    name: Build and switch (${{ matrix.user }})
+    runs-on: macos-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        user: [austinb, beyaoju]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          # The QA account is created after install. trusted-users is a
+          # name list; the account does not have to exist yet.
+          extra-conf: |
+            trusted-users = root runner ${{ matrix.user }}
+
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+        with:
+          use-flakehub: false
+          use-gha-cache: true
+
+      - name: Create the target account
+        env:
+          QA_USER: ${{ matrix.user }}
+        run: |
+          u="$QA_USER"
+          sudo sysadminctl -addUser "$u" -fullName "$u" -password "$(uuidgen)" -home "/Users/$u" -admin
+          sudo createhomedir -c -u "$u"
+          sudo tee "/etc/sudoers.d/qa-$u" >/dev/null <<EOF
+          $u ALL=(ALL) NOPASSWD: ALL
+          EOF
+          sudo chmod 440 "/etc/sudoers.d/qa-$u"
+          sudo visudo -cf "/etc/sudoers.d/qa-$u"
+          sudo cp -R "$GITHUB_WORKSPACE" "/Users/$u/dotfiles-nix"
+          sudo chown -R "$u" "/Users/$u/dotfiles-nix"
+          # The runner image already owns /opt/homebrew. nix-homebrew
+          # autoMigrate adopts that prefix, then brew runs as this account
+          # and cannot create /opt/homebrew/var/homebrew/locks (Permission
+          # denied). Hand the prefix to the account first. This is a runner
+          # workaround; hosts/macos.nix is unchanged.
+          if [[ -d /opt/homebrew ]]; then
+            sudo chown -R "$u":admin /opt/homebrew
+          fi
+
+      - name: Build and switch with bin/apply-macos as that user
+        env:
+          QA_USER: ${{ matrix.user }}
+        run: |
+          u="$QA_USER"
+          repo="/Users/$u/dotfiles-nix"
+          echo "Tested SHA: $(git -C "$repo" -c safe.directory="$repo" rev-parse HEAD)"
+          git -C "$repo" -c safe.directory="$repo" diff --stat 724b7b6 HEAD
+          test -x "$repo/bin/apply-macos"
+
+          # postActivation runs `launchctl asuser` for this account. The
+          # runner's console session belongs to `runner`, so this account
+          # has no audit session until something logs it in. `login -f`
+          # opens that session. It does not change the dotfiles.
+          uid=$(id -u "$u")
+          sudo /usr/bin/login -f "$u" /usr/bin/true
+          sudo launchctl asuser "$uid" /usr/bin/true
+
+          sudo -u "$u" -H -i bash -lc 'cd ~/dotfiles-nix && bin/apply-macos'
+
+      - name: Verify the switch
+        env:
+          QA_USER: ${{ matrix.user }}
+        run: |
+          u="$QA_USER"
+          want=$(sudo -u "$u" -H bash -lc "cd ~/dotfiles-nix && nix path-info \".#darwinConfigurations.${u}.system\"")
+          got=$(python3 -c 'import os; print(os.path.realpath("/run/current-system"))')
+          printf 'current-system: %s\n' "$got"
+          printf 'expected:       %s\n' "$want"
+          test "$got" = "$want"
+
+          ls -l "/Users/$u/.config/ghostty/"
+          test -L "/Users/$u/.config/ghostty/config"
+          test -e "/Users/$u/.config/ghostty/config"
+          test -L "/Users/$u/.config/ghostty/platform.conf"
+          test -e "/Users/$u/.config/ghostty/platform.conf"
+          # The home path links at the Home Manager generation, which links
+          # at the mkOutOfStoreSymlink output, which links at ~/.dotfiles.
+          # realpath then follows ~/.dotfiles into the checkout.
+          cursor="/Users/$u/.config/ghostty/platform.conf"
+          expected="/Users/$u/.dotfiles/config/ghostty/macos.conf"
+          found=0
+          printf 'platform.conf link chain:\n'
+          while [[ -L "$cursor" ]]; do
+            next=$(readlink "$cursor")
+            printf '  %s -> %s\n' "$cursor" "$next"
+            if [[ "$next" == "$expected" ]]; then
+              found=1
+            fi
+            case "$next" in
+              /*) cursor="$next" ;;
+              *) cursor="$(dirname "$cursor")/$next" ;;
+            esac
+          done
+          resolved=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "/Users/$u/.config/ghostty/platform.conf")
+          printf 'platform.conf resolves to %s\n' "$resolved"
+          test "$found" -eq 1
+          test "$resolved" = "/Users/$u/dotfiles-nix/config/ghostty/macos.conf"
+
+          # nix-homebrew migrates /opt/homebrew to this account, so ask brew
+          # as that user. Formulae and casks are the lists in hosts/macos.nix.
+          sudo -u "$u" -H /opt/homebrew/bin/brew list --cask ghostty tinycast
+          sudo -u "$u" -H /opt/homebrew/bin/brew list herdr
