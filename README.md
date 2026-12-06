@@ -129,8 +129,8 @@ system-managed certificate trust.
 **What it does on Omarchy:**
 
 1. Confirms the platform is Linux and that Nix is available.
-2. Confirms the current user is `beyaoju`, matching the declaration in
-   `flake.nix`.
+2. Reads the current user with `id -un` and refuses root. The configuration
+   is built for that account, so no account name is required in `flake.nix`.
 3. Creates the stable `~/.dotfiles` alias.
 4. Builds the pinned Home Manager generation, preserves colliding files with
    the suffix `hm-backup`, and activates it.
@@ -372,12 +372,13 @@ modules/home.nix
 
 | Output | Platform | Activation |
 | --- | --- | --- |
-| `austinb`, `beyaoju` | `aarch64-darwin` | `dot apply` selects the configuration named after the current user |
-| `omarchy` | `x86_64-linux` | `dot apply` |
+| `austinb`, `beyaoju` | `aarch64-darwin` | Built by CI. `dot apply` builds `lib.mkDarwin "<current user>"`, which is the same derivation for these two |
+| `omarchy` | `x86_64-linux` | Built by CI. `dot apply` builds `lib.mkOmarchyHome "<current user>"` |
 
-- **Host identities** live in `users` in `flake.nix`. `users.macos` lists every
-  Mac account (`austinb` and `beyaoju`). Add an account to that list; do not
-  replace one account with another. Omarchy is `beyaoju`.
+- **Accounts** are not hardcoded. `bin/apply-macos` and `bin/apply-omarchy`
+  pass `id -un` to `lib.mkDarwin` and `lib.mkOmarchyHome`, and the home
+  directory follows as `/Users/<name>` or `/home/<name>`. `users` in
+  `flake.nix` only names the accounts that CI builds as named outputs.
 - **Out-of-store links** point each managed path into the repository, so
   editing either path edits the repository directly. Config-only changes take
   effect without a Home Manager switch. Package and system changes still
@@ -481,8 +482,8 @@ nix flake --help >/dev/null
    cd ~/src/dotfiles
    ```
 
-   `dot apply` expects the current Omarchy user to be `beyaoju`, matching the
-   declaration in `flake.nix`.
+   `dot apply` configures whichever account runs it. Run it as yourself, not
+   under sudo.
 
 2. **Optionally evaluate without activating.**
 

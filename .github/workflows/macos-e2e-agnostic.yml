@@ -1,0 +1,323 @@
+name: macOS E2E (user-agnostic)
+
+# DRAFT from QA. Not committed, not run. Eng owns landing it.
+#
+# Runs the real bin/apply-macos as the runner's console user `runner`. No test
+# accounts are created: apply-macos builds lib.mkDarwin "$(id -un)", so the
+# account that owns the GUI session is the account that gets configured. That
+# lets one job prove the switch, the persisted Spotlight hotkey state, and the
+# live WindowServer effect of the shipped postActivation, with no command
+# extraction or username swapping.
+#
+# Needs the prototype change (lib.mkDarwin, lib.mkOmarchyHome, current_user in
+# bin/lib/common.sh). Probe and assertions are reused from
+# spotlight-hotkey-validation.yml (PR #9).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - flake.nix
+      - flake.lock
+      - hosts/macos.nix
+      - modules/home.nix
+      - bin/**
+      - .github/workflows/macos-e2e-agnostic.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # bash -eo pipefail, so `cmd | tee` keeps cmd's exit status
+
+jobs:
+  apply:
+    name: Apply as the console user, then check Spotlight live
+    runs-on: macos-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          extra-conf: |
+            trusted-users = root runner
+
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+        with:
+          use-flakehub: false
+          use-gha-cache: true
+
+      - name: Preflight, the job user owns an Aqua console session
+        run: |
+          me=$(id -un)
+          gui_user=$(stat -f %Su /dev/console)
+          echo "Job user: $me  Console owner: $gui_user  HOME: $HOME"
+          if [[ "$gui_user" != "$me" ]]; then
+            echo "::error::INVALID-HARNESS the console belongs to $gui_user, not the job user $me"
+            exit 1
+          fi
+          session=$(launchctl print "gui/$(id -u)" 2>/dev/null || true)
+          grep -E 'session = |type = ' <<<"$session" || true
+          # Here-string, not a pipe: grep -q in a pipe is racy under pipefail.
+          if ! grep -q 'session = Aqua' <<<"$session"; then
+            echo "::error::INVALID-HARNESS gui/$(id -u) is not an Aqua session"
+            exit 1
+          fi
+          pgrep -x WindowServer >/dev/null || { echo "::error::INVALID-HARNESS WindowServer is not running"; exit 1; }
+          echo "GUI_USER=$me" >> "$GITHUB_ENV"
+          echo "GUI_UID=$(id -u)" >> "$GITHUB_ENV"
+
+      - name: Named outputs are the same derivations as lib.mkDarwin
+        run: |
+          for u in austinb beyaoju; do
+            named=$(nix eval --raw ".#darwinConfigurations.$u.system.drvPath")
+            built=$(nix eval --raw .#lib --apply "l: (l.mkDarwin \"$u\").system.drvPath")
+            echo "$u named=$named lib=$built"
+            test "$named" = "$built"
+          done
+
+      - name: Write the assertion script
+        run: |
+          cat > "$RUNNER_TEMP/assert_hotkeys.py" <<'PY'
+          import plistlib, sys
+
+          # Layer (a): typed assertions on `defaults export com.apple.symbolichotkeys -`.
+          # plistlib keeps bool and int apart, so enabled=0 (int) or "1048576" (str) fail.
+          SENTINEL = 118  # seeded before apply to prove -dict-add leaves siblings alone
+          SENTINEL_PARAMS = [65535, 18, 262144]
+
+          def fail(msg):
+              print(f"FAIL: {msg}")
+              sys.exit(1)
+
+          def is_int(v):
+              return type(v) is int
+
+          raw = sys.stdin.buffer.read()
+          if not raw.strip():
+              fail("defaults export printed nothing (domain missing)")
+          try:
+              root = plistlib.loads(raw)
+          except Exception as e:
+              fail(f"export is not a plist: {e}")
+
+          hk = root.get("AppleSymbolicHotKeys")
+          if not isinstance(hk, dict):
+              fail("AppleSymbolicHotKeys missing or not a dict")
+
+          e = hk.get("64")
+          if not isinstance(e, dict):
+              fail("entry 64 (Show Spotlight search) missing")
+          if e.get("enabled") is not False:
+              fail(f"64.enabled must be bool false, got {e.get('enabled')!r}")
+          v = e.get("value")
+          if not isinstance(v, dict):
+              fail("64.value missing")
+          if v.get("type") != "standard":
+              fail(f"64.value.type must be 'standard', got {v.get('type')!r}")
+          p = v.get("parameters")
+          if not (isinstance(p, list) and len(p) == 3 and all(is_int(x) for x in p)):
+              fail(f"64.value.parameters must be three integers, got {p!r}")
+          if p != [32, 49, 1048576]:
+              fail(f"64.value.parameters must be [32, 49, 1048576] (space, keycode 49, Cmd), got {p!r}")
+
+          s = hk.get(str(SENTINEL))
+          if not isinstance(s, dict) or s.get("enabled") is not True:
+              fail(f"sentinel {SENTINEL} was lost or changed: {s!r}")
+          if s.get("value", {}).get("parameters") != SENTINEL_PARAMS:
+              fail(f"sentinel {SENTINEL} parameters changed: {s!r}")
+
+          if "65" in hk:
+              fail(f"entry 65 (Finder search window) must not be touched, got {hk['65']!r}")
+
+          print("PASS: 64 = disabled, [32, 49, 1048576], type standard; sentinel 118 intact; 65 untouched")
+          PY
+
+      - name: Build the live-state probe
+        run: |
+          cat > "$RUNNER_TEMP/hkprobe.c" <<'C'
+          // Reads the live WindowServer state of one symbolic hotkey.
+          // Exit 0 and one line "key=.. conn=.. err=.. enabled=.. keycode=.. mods=0x.."
+          // Exit 3: private symbols not found. Exit 4: no usable WindowServer connection.
+          #include <dlfcn.h>
+          #include <stdint.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+
+          typedef int (*main_conn_fn)(void);
+          typedef unsigned char (*is_enabled_fn)(int);
+          // CGSInternal declares the three out parameters as 16/16/32 bit on current
+          // macOS. Older headers used int. The buffers below are 32 bit and zeroed, so
+          // both layouts work.
+          typedef int (*get_value_fn)(int, uint32_t *, uint32_t *, uint32_t *);
+
+          static void *find(const char *name) {
+            const char *libs[] = {
+                "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight",
+                "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
+                NULL};
+            for (int i = 0; libs[i]; i++) {
+              void *h = dlopen(libs[i], RTLD_LAZY);
+              void *s = h ? dlsym(h, name) : NULL;
+              if (s) return s;
+            }
+            return NULL;
+          }
+
+          int main(int argc, char **argv) {
+            if (argc != 2) { fprintf(stderr, "usage: hkprobe <key>\n"); return 2; }
+            int key = atoi(argv[1]);
+            main_conn_fn conn_fn = (main_conn_fn)find("CGSMainConnectionID");
+            is_enabled_fn en_fn = (is_enabled_fn)find("CGSIsSymbolicHotKeyEnabled");
+            get_value_fn get_fn = (get_value_fn)find("CGSGetSymbolicHotKeyValue");
+            if (!conn_fn || !en_fn || !get_fn) { fprintf(stderr, "symbols missing\n"); return 3; }
+
+            int conn = conn_fn();
+            uint32_t ke = 0, vk = 0, mods = 0;
+            int err = get_fn(key, &ke, &vk, &mods);
+            // enabled==false is also what a dead connection can look like, so the
+            // caller only trusts it when conn != 0 and err == 0.
+            int enabled = en_fn(key) ? 1 : 0;
+            printf("key=%d conn=%d err=%d enabled=%d keycode=%u mods=0x%x\n", key, conn,
+                   err, enabled, vk & 0xffff, mods);
+            return (conn != 0 && err == 0) ? 0 : 4;
+          }
+          C
+          clang -O1 -Wall -o /tmp/hkprobe "$RUNNER_TEMP/hkprobe.c"
+          chmod 755 /tmp/hkprobe
+
+      - name: Seed a sibling hotkey (118) and arm 64 enabled
+        run: |
+          defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 118 \
+            '<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array><integer>65535</integer><integer>18</integer><integer>262144</integer></array><key>type</key><string>standard</string></dict></dict>'
+          defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 64 \
+            '<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array><integer>32</integer><integer>49</integer><integer>1048576</integer></array><key>type</key><string>standard</string></dict></dict>'
+          /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>&1 | tee /tmp/arm.log
+          if grep -q 'failed(' /tmp/arm.log; then
+            echo "::error::INVALID-HARNESS activateSettings failed in the console session, so no live check can be trusted"
+            exit 1
+          fi
+
+      - name: Probe before, 64 enabled and 65 enabled
+        run: |
+          b64=$(/tmp/hkprobe 64) || { echo "::error::INVALID-HARNESS probe cannot read WindowServer: $b64"; exit 1; }
+          b65=$(/tmp/hkprobe 65) || { echo "::error::INVALID-HARNESS probe cannot read WindowServer: $b65"; exit 1; }
+          echo "$b64"; echo "$b65"
+          grep -q 'enabled=1' <<<"$b64" || { echo "::error::INVALID-HARNESS baseline for 64 is not enabled, the after-check would prove nothing"; exit 1; }
+          grep -q 'enabled=1' <<<"$b65" || { echo "::error::INVALID-HARNESS baseline for control key 65 is not enabled"; exit 1; }
+
+      - name: Apply with bin/apply-macos as the job user
+        run: |
+          echo "Tested SHA: $(git rev-parse HEAD)"
+          echo "Applying as: $(id -un)"
+          # The image's Homebrew prefix already belongs to runner, so the
+          # chown workaround from macos-e2e.yml is not needed here.
+          ls -ld /opt/homebrew || true
+          bin/apply-macos 2>&1 | tee "$RUNNER_TEMP/apply.log"
+
+      - name: No activateSettings errors (this account owns the session)
+        run: |
+          if grep -E 'failed\(' "$RUNNER_TEMP/apply.log"; then
+            echo "::error::FAIL-PRODUCT activateSettings failed for the console user during bin/apply-macos"
+            exit 1
+          fi
+
+      - name: Verify the switch
+        run: |
+          me=$(id -un)
+          want=$(nix eval --raw .#lib --apply "l: (l.mkDarwin \"$me\").system.outPath")
+          got=$(python3 -c 'import os; print(os.path.realpath("/run/current-system"))')
+          printf 'current-system: %s\nexpected:       %s\n' "$got" "$want"
+          test "$got" = "$want"
+          test "$(nix eval --raw .#lib --apply "l: (l.mkDarwin \"$me\").config.system.primaryUser")" = "$me"
+
+          ls -l "$HOME/.config/ghostty/"
+          for f in config platform.conf; do
+            test -L "$HOME/.config/ghostty/$f"
+            test -e "$HOME/.config/ghostty/$f"
+          done
+          resolved=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$HOME/.config/ghostty/platform.conf")
+          printf 'platform.conf resolves to %s\n' "$resolved"
+          test "$resolved" = "$(pwd -P)/config/ghostty/macos.conf"
+
+          /opt/homebrew/bin/brew list --cask ghostty tinycast
+          /opt/homebrew/bin/brew list herdr
+
+      - name: Assert persisted hotkey state (disk, then cfprefsd)
+        run: |
+          plist="$HOME/Library/Preferences/com.apple.symbolichotkeys.plist"
+          # On disk is what the next login reads. cfprefsd flushes lazily, so retry.
+          ok=0
+          for _ in $(seq 1 15); do
+            if plutil -convert xml1 -o - "$plist" 2>/dev/null | python3 "$RUNNER_TEMP/assert_hotkeys.py"; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ok" -ne 1 ]]; then
+            echo "::error::FAIL-PRODUCT persisted: $plist does not hold the expected hotkey 64 state"
+            plutil -p "$plist" || true
+            exit 1
+          fi
+          defaults export com.apple.symbolichotkeys - | python3 "$RUNNER_TEMP/assert_hotkeys.py"
+
+      - name: Probe after, 64 disabled in the live WindowServer, 65 untouched
+        run: |
+          a64=$(/tmp/hkprobe 64) || { echo "::error::probe cannot read WindowServer after apply: $a64"; exit 1; }
+          a65=$(/tmp/hkprobe 65) || { echo "::error::probe cannot read WindowServer after apply: $a65"; exit 1; }
+          echo "$a64"; echo "$a65"
+          grep -q 'enabled=0' <<<"$a64" || { echo "::error::FAIL-PRODUCT hotkey 64 is still enabled in WindowServer after the apply"; exit 1; }
+          grep -q 'keycode=49 ' <<<"$a64" || { echo "::error::FAIL-PRODUCT hotkey 64 keycode is not 49"; exit 1; }
+          grep -q 'mods=0x100000' <<<"$a64" || { echo "::error::FAIL-PRODUCT hotkey 64 modifiers are not 0x100000 (Cmd)"; exit 1; }
+          grep -q 'enabled=1' <<<"$a65" || { echo "::error::FAIL-PRODUCT control key 65 changed"; exit 1; }
+
+      - name: Re-apply is idempotent
+        run: |
+          before=$(readlink /nix/var/nix/profiles/system)
+          bin/apply-macos 2>&1 | tee "$RUNNER_TEMP/reapply.log"
+          after=$(readlink /nix/var/nix/profiles/system)
+          echo "system profile: $before -> $after"
+          test "$before" = "$after"
+
+      - name: Control, the same commands for a non-console account fail with 268435459
+        run: |
+          u=hkcontrol
+          sudo sysadminctl -addUser "$u" -fullName "$u" -password "$(uuidgen)" -home "/Users/$u" -admin
+          sudo createhomedir -c -u "$u"
+          sudo /usr/bin/login -f "$u" /usr/bin/true
+          if sudo launchctl print "gui/$(id -u "$u")" >/dev/null 2>&1; then
+            echo "::error::INVALID-HARNESS $u unexpectedly has a gui domain, so it is not a control"
+            exit 1
+          fi
+          # The control's commands come from the same builder, so no text is swapped.
+          nix eval --raw .#lib --apply "l: (l.mkDarwin \"$u\").config.system.activationScripts.postActivation.text" \
+            | awk '{print} /activateSettings -u/ {exit}' > /tmp/shipped-as-control.sh
+          cat /tmp/shipped-as-control.sh
+          grep -q "sudo --user=$u" /tmp/shipped-as-control.sh
+          # The exit status is not the signal here, the error text is.
+          sudo bash /tmp/shipped-as-control.sh 2>&1 | tee /tmp/control.log || true
+          grep -q 'failed(268435459)' /tmp/control.log || {
+            echo "::error::INVALID-HARNESS the control did not reproduce 268435459"
+            exit 1
+          }
+
+      - name: Restore the console user's hotkey 64
+        if: always()
+        run: |
+          defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 64 \
+            '<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array><integer>32</integer><integer>49</integer><integer>1048576</integer></array><key>type</key><string>standard</string></dict></dict>' || true
+          /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u || true
