@@ -1,10 +1,17 @@
 {
+  config,
   lib,
   pkgs,
   username,
   ...
 }:
 let
+  # nix-homebrew stamps its version and ships a launcher for the Homebrew
+  # release in its own flake.lock. The Homebrew code comes from brew-src in
+  # flake.nix, which follows Git transport. Both must be the same release, or
+  # brew fails at startup.
+  brewSrcRef = (lib.importJSON ../flake.lock).nodes.brew-src.original.ref;
+  nixHomebrewRef = "refs/tags/${config.nix-homebrew.package.version}";
   asUser = ''launchctl asuser "$(id -u -- ${username})" sudo --user=${username} --'';
 
   # Tinycast stores each shortcut as a JSON string, in Carbon's modifier masks
@@ -31,6 +38,13 @@ let
   };
 in
 {
+  assertions = [
+    {
+      assertion = brewSrcRef == nixHomebrewRef;
+      message = "brew-src in flake.nix is ${brewSrcRef}, but nix-homebrew expects ${nixHomebrewRef}. Set brew-src to ${nixHomebrewRef} and run `nix flake update brew-src`.";
+    }
+  ];
+
   nix.enable = false;
   nixpkgs.hostPlatform = "aarch64-darwin";
   security.pam.services.sudo_local.enable = false;
