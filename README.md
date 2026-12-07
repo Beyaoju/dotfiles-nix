@@ -610,7 +610,8 @@ passes the checks in [Testing changes](#testing-changes).
 - Run `dot help` for the command overview.
 - Run `dot doctor` to diagnose the live environment.
 - Run `nix flake show` to list the available flake outputs.
-- Read `AGENTS.md` for the conventions an agent follows in this repository.
+- Read `checks/` for the conventions `dot check` enforces, and `AGENTS.md` for
+  the rest an agent follows.
 
 ## Development
 
