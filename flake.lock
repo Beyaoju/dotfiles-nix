@@ -45,10 +45,10 @@
     },
     "herdr-nixpkgs": {
       "locked": {
-        "lastModified": 1787070829,
-        "narHash": "sha256-vXNVDVtvfiQuXthP0NHPFdNvvMTkGpx0UP8oddIWbNk=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "ref": "refs/heads/nixos-unstable",
-        "rev": "0ae2bc1419c3f345984c2629e72e7a631820fa4d",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/NixOS/nixpkgs"
@@ -67,10 +67,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1787146702,
-        "narHash": "sha256-YbRcLdU/yK4gWsQg7V8WTKZHfXL33g8+wSFUX3wyevs=",
+        "lastModified": 1796054176,
+        "narHash": "sha256-x/SIRUpSU0EhjeubHPUexVVUCHiPXn2sgLF+W106x8M=",
         "ref": "refs/heads/release-26.05",
-        "rev": "173b7e8d40fdc8c296a9c99854314f17a3a1704c",
+        "rev": "8427ce843886296bcba163ed3c6ed4368a676362",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/home-manager"
@@ -89,10 +89,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1783744694,
-        "narHash": "sha256-2cp6N3rrwnGYLTx9l6N+NI+kwrCWxvJUbj5WJhvB29A=",
+        "lastModified": 1792800221,
+        "narHash": "sha256-53jIZEWNh96irEXhsMZFoNhLJgGSU3nYl1i4wFQHAsU=",
         "ref": "refs/heads/nix-darwin-26.05",
-        "rev": "c3e90c89649b07d1a96e4b9dd6cd0d6e44b91a74",
+        "rev": "d31953cf55f9027a56e9be938daf5db8c5655663",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-darwin/nix-darwin"
@@ -111,10 +111,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1786686423,
-        "narHash": "sha256-8q3WdB8o3VUI7rOz1OXfioXIaaWbFTAxRJAkWLlfc0s=",
+        "lastModified": 1795755327,
+        "narHash": "sha256-qpfNQ5tFivEE9t7CsQcir3FTCr6zYji53YS9pm3AzyA=",
         "ref": "refs/heads/main",
-        "rev": "ccabf79a6b9845eb72b51ea1d9c7ce3446350df3",
+        "rev": "b279e781fbfede43b2b20e7278cf3c5312ca3301",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zhaofengli/nix-homebrew"
@@ -128,10 +128,10 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1787101114,
-        "narHash": "sha256-gwrPcFf/rDjHPaVflbDZ040ZDmBTRj/7+s8ZmE2SaIM=",
+        "lastModified": 1796369363,
+        "narHash": "sha256-ZFSdGT2a6iMRkmZY7tVc6Tuxuh2+udijk/COzwU+9Uo=",
         "ref": "refs/heads/nixos-26.05",
-        "rev": "b18a4b905f8d028dc4476412e6d6891728695379",
+        "rev": "64ac961a07ffd23b52f06ae9f6e6fc84dad7906e",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/NixOS/nixpkgs"
@@ -145,10 +145,10 @@
     },
     "nixpkgs-darwin": {
       "locked": {
-        "lastModified": 1786920013,
-        "narHash": "sha256-tlbRqzZ3suDUO3vyR0QFBk0TrxJiRP50t7VWfHhtVrw=",
+        "lastModified": 1796483619,
+        "narHash": "sha256-kW883y0QkNhOt6SnC2zToYuB00ovCaefZRbt8i0CdKY=",
         "ref": "refs/heads/nixpkgs-26.05-darwin",
-        "rev": "33da5f36e599b50aa7dbbfacb718254423b18354",
+        "rev": "745db6fef22e2fd055bd9b9e456b4a9e62311a9a",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/NixOS/nixpkgs"
@@ -180,10 +180,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1787108576,
-        "narHash": "sha256-WLhxXPMCzbeufsDZxdzkurLGBq74GX+JgLX8fFy6HZs=",
+        "lastModified": 1796551691,
+        "narHash": "sha256-6bXEjVZ9ZLtXiCQEyTBYIllCpCq3DokJT1bHLCYoWbw=",
         "ref": "refs/heads/master",
-        "rev": "99607a06c2ea1290cd3258c11d1416dde9201f94",
+        "rev": "3634862b2b099c01fad1fad1be7896458f22a279",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/oxalica/rust-overlay"
