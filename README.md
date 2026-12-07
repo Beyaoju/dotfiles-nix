@@ -704,13 +704,6 @@ workflow. It runs only from the Actions tab. Pull requests that touch the
 Mac configuration already build and apply a darwin system in the
 user-agnostic workflow.
 
-**Notify CI result** (`.github/workflows/notify-ci-result.yml`) runs when
-`CI`, `macOS`, `macOS E2E`, or `macOS E2E (user-agnostic)` completes. It
-posts the run's result to a webhook, signed with the `GROK_CI_WEBHOOK_SECRET`
-repository secret, and skips the post when that secret is unset. It ignores
-runs for pull requests from forks. The `macOS E2E` workflow exists only on
-the `qa/macos-e2e-per-user-main` branch.
-
 **Update flake.lock** (`.github/workflows/update-flake-lock.yml`) runs every
 Monday at 09:00 UTC and from the Actions tab. It updates the lockfile and
 opens a pull request with the `FLAKE_LOCK_UPDATE_TOKEN` repository secret,
