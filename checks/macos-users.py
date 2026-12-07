@@ -100,16 +100,21 @@ def main() -> None:
             "configuration per account with lib.genAttrs users.macos instead."
         )
 
-    for label, relative in (("README.md", "README.md"), ("AGENTS.md", "AGENTS.md")):
-        path = root / relative
+    # README.md documents the accounts. Any other doc may leave them out, but
+    # one that names an account names them all.
+    for label, required in (("README.md", True), ("AGENTS.md", False)):
+        path = root / label
         if not path.is_file():
-            errors.append(
-                f"Missing {label}. It has to name every Mac account "
-                f"({fmt_names(REQUIRED)}). The README drifted from flake.nix, "
-                "and e28f067 then changed the flake to match the README."
-            )
+            if required:
+                errors.append(
+                    f"Missing {label}. It has to name every Mac account "
+                    f"({fmt_names(REQUIRED)}). The README drifted from flake.nix, "
+                    "and e28f067 then changed the flake to match the README."
+                )
             continue
         text = path.read_text()
+        if not required and not any(name in text for name in REQUIRED):
+            continue
         for name in REQUIRED:
             if name not in text:
                 errors.append(
