@@ -339,12 +339,18 @@ which resolves relative to the file's own directory. `modules/home.nix` links
 exactly one platform file there.
 
 The platform files also settle who owns the colours. macOS pins Catppuccin
-Mocha directly. Omarchy instead includes
-`~/.config/omarchy/current/theme/ghostty.conf`, so the terminal follows
-`omarchy-theme-set` and stays in step with Hyprland and Waybar rather than
-clashing with them after a theme switch. That include is optional, so a
-missing or renamed theme file leaves Ghostty on its built-in colours instead
-of breaking startup.
+Mocha directly. Omarchy includes the generated theme's `ghostty.conf`, so
+Ghostty follows `omarchy-theme-set` instead of pinning a palette that drifts
+from the desktop after a theme switch. Omarchy 4 keeps that file at
+`~/.local/state/omarchy/current/theme/ghostty.conf`. Omarchy 3.8 and earlier
+kept it at `~/.config/omarchy/current/theme/ghostty.conf`. Both includes are
+optional, and the newer path is listed second so it wins when both exist. A
+missing theme file leaves Ghostty on its built-in colours instead of breaking
+startup.
+
+Omarchy 4's default terminal is foot. This checkout does not replace
+`~/.config/foot/foot.ini`, so foot keeps the theme include Omarchy ships.
+The Ghostty files here are for the Ghostty window this configuration manages.
 
 ### Architecture highlights
 

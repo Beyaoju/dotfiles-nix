@@ -18,3 +18,16 @@ drv=$(user_drv mkOmarchyHome "$username" activationPackage)
 activation_path=$(nix build --no-link --print-out-paths "$drv^out")
 
 HOME_MANAGER_BACKUP_EXT=hm-backup "$activation_path/activate"
+
+# Ghostty includes both paths, optional. Report the one the newer include wins
+# with, so a 3.8 machine and a 4.x machine each show the file that exists.
+new_theme="$HOME/.local/state/omarchy/current/theme/ghostty.conf"
+old_theme="$HOME/.config/omarchy/current/theme/ghostty.conf"
+if [[ -f "$new_theme" ]]; then
+  printf 'Omarchy Ghostty theme: %s\n' "$new_theme"
+elif [[ -f "$old_theme" ]]; then
+  printf 'Omarchy Ghostty theme: %s\n' "$old_theme"
+else
+  printf 'No Omarchy Ghostty theme file yet. Ghostty keeps its built-in colours until omarchy-theme-set runs.\n' >&2
+  printf 'Looked for %s and %s.\n' "$new_theme" "$old_theme" >&2
+fi
