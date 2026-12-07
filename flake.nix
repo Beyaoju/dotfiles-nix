@@ -22,7 +22,7 @@
     };
 
     brew-src = {
-      url = "git+https://github.com/Homebrew/brew?ref=refs/tags/6.0.16&shallow=1";
+      url = "git+https://github.com/Homebrew/brew?ref=refs/tags/7.0.15&shallow=1";
       flake = false;
     };
 
@@ -95,7 +95,7 @@
     in
     {
       # bin/apply-* call these with `id -un`, so any account can apply without
-      # being named here. The named outputs below are the accounts CI builds.
+      # being named here. The named outputs below are the accounts CI checks.
       lib = {
         mkDarwin = darwinSystemFor;
         mkOmarchyHome = omarchyHomeFor;

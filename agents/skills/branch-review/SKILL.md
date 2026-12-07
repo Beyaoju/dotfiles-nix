@@ -137,7 +137,7 @@ After writing the file, in your text response:
 
 1. State the file path.
 2. Give a 3–5 line summary: total findings by severity, the single highest-priority item, and one thing done well.
-3. Tell them how to open it: `open <path>` (macOS) — the user is on Darwin.
+3. Tell them how to open it: `open <path>` on macOS, `xdg-open <path>` on Linux.
 
 Do **not** repeat the full review in chat — the HTML is the deliverable. Keep the chat summary short.
 
