@@ -674,7 +674,9 @@ rex config check
 ### Continuous integration
 
 GitHub Actions runs the workflows in `.github/workflows/`. Each `uses:` line
-pins an action to a commit SHA, with the release tag in a comment.
+pins an action to a commit SHA, with the release tag in a comment. Every
+workflow declares `permissions:` and every job sets `timeout-minutes`;
+`checks/workflows.py` fails `dot check` when one does not.
 Dependabot (`.github/dependabot.yml`) checks those actions every week and
 opens a pull request when one has a new release.
 
