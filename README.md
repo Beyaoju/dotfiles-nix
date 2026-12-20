@@ -112,16 +112,15 @@ dot apply
 
 Builds and activates this host's configuration. `dot apply` hands off to
 `bin/apply-macos` or `bin/apply-omarchy`. Those scripts verify the current
-platform. On macOS, apply builds `darwinConfigurations` for the current user.
+platform. On macOS, apply builds `lib.mkDarwin` for the current user.
 On Omarchy, apply checks the current username before changing anything.
 
 **What it does on macOS:**
 
 1. Confirms the platform is macOS and that Nix is available.
 2. Creates `~/.dotfiles` as a link to the checkout when it does not exist.
-3. Builds `darwinConfigurations.<current user>`. If that account is not in
-   `users.macos`, apply stops and tells you to add it beside the accounts
-   already there.
+3. Builds `lib.mkDarwin "<current user>"`, so any account can apply without
+   being named in `flake.nix`.
 4. Requests administrator access only to update the system profile and
    activate the already built closure. Activation installs Homebrew packages,
    applies macOS defaults, and links the Home Manager files.
@@ -727,6 +726,16 @@ nvim --headless '+qa'
 herdr config check
 ```
 
+Ghostty treats an unknown key or theme as a hard error and does not start.
+`dot doctor` runs Ghostty's own validator on the linked config. On macOS that
+is the cask's binary, which is not on `PATH`. On Omarchy it is whichever
+`ghostty` is on `PATH`, and the check warns when there is none:
+
+```sh
+/Applications/Ghostty.app/Contents/MacOS/ghostty +validate-config  # macOS
+ghostty +validate-config                                           # Omarchy
+```
+
 On macOS, once Rex.app is installed, `rex` should resolve inside its server
 bundle and read its config through the managed link. `dot doctor` runs
 `rex config check` there, or warns when `rex` is not on `PATH`:
@@ -767,8 +776,9 @@ commit on `main` has a result.
 runs on `macos-latest` from the Actions tab and on pull requests that touch
 `flake.nix`, `flake.lock`, `hosts/macos.nix`, `modules/home.nix`, `bin/`,
 `config/`, or the workflow file. It runs `bin/apply-macos` as the runner's
-console user, `runner`, then checks the new system, the Ghostty links, and
-the Spotlight shortcut that activation turns off.
+console user, `runner`, then checks the new system, the Ghostty links, that
+Ghostty accepts the linked config, and the Spotlight shortcut that activation
+turns off.
 
 **macOS** (`.github/workflows/macos.yml`) builds every
 `darwinConfigurations.<account>.system` on `macos-latest`. It reads the

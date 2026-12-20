@@ -247,6 +247,11 @@ jobs:
           /opt/homebrew/bin/brew list --cask ghostty tinycast
           /opt/homebrew/bin/brew list herdr
 
+      # Ghostty refuses to start on a key or theme the cask's build does not
+      # know. This reads ~/.config/ghostty/config and the linked platform file.
+      - name: Ghostty accepts the linked config
+        run: /Applications/Ghostty.app/Contents/MacOS/ghostty +validate-config
+
       - name: Assert persisted hotkey state (disk, then cfprefsd)
         run: |
           plist="$HOME/Library/Preferences/com.apple.symbolichotkeys.plist"

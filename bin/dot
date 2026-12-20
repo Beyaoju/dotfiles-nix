@@ -155,7 +155,7 @@ check_command() {
   shift
 
   if ! command -v "$1" >/dev/null 2>&1; then
-    fail "$label: $1 is not on PATH"
+    fail "$label: $1 not found"
   elif output=$("$@" </dev/null 2>&1); then
     ok "$label passed"
   else
@@ -171,12 +171,21 @@ check_verification_commands() {
     '+lua vim.schedule(function() if vim.v.errmsg ~= "" then vim.cmd.cquit() end vim.cmd.qall({ bang = true }) end)'
   check_command "herdr config check" herdr config check
 
+  # Ghostty refuses to start on a key or theme its build does not know.
   if [[ "$(uname -s)" == Darwin ]]; then
+    # The cask installs the app without a ghostty command on PATH.
+    check_command "ghostty +validate-config" \
+      /Applications/Ghostty.app/Contents/MacOS/ghostty +validate-config
     if command -v rex >/dev/null 2>&1; then
       check_command "rex config check" rex config check
     else
       warn "rex config check skipped: rex is not on PATH"
     fi
+  elif command -v ghostty >/dev/null 2>&1; then
+    check_command "ghostty +validate-config" ghostty +validate-config
+  else
+    # Omarchy installs Ghostty itself, so it can be absent here.
+    warn "ghostty +validate-config skipped: ghostty is not on PATH"
   fi
 }
 
