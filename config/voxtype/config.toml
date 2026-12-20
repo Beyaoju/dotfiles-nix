@@ -1,0 +1,15 @@
+[whisper]
+mode = "local"
+language = "en"
+model = "base.en"
+
+[hotkey]
+enabled = true
+key = "FN"
+mode = "toggle"
+
+[history]
+enabled = false
+
+[audio]
+keep_failed_recordings = false

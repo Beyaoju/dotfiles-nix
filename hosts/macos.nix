@@ -36,6 +36,85 @@ let
     "com.spotify.client" = shortcut hyper 46; # M
     "com.tinyspeck.slackmacgap" = shortcut hyper 1; # S
   };
+
+  # Voxtype's Homebrew cask is stale and installs the CLI, not the app, so the
+  # app comes from the release DMG
+  voxtypeVersion = "1.3.2";
+  voxtypeDmg = pkgs.fetchurl {
+    url = "https://github.com/peteonrails/voxtype/releases/download/v${voxtypeVersion}/voxtype-${voxtypeVersion}-macos-universal.dmg";
+    hash = "sha256-+QqLngye8dp40av7/Pbz8QXdbykmG1dTBo5iTjhYLjU=";
+  };
+  voxtypeOverlay = pkgs.callPackage ../packages/voxtype-overlay { };
+
+  # Installs the pinned Voxtype.app into the directory in $1, /Applications by
+  # default, unless that version is already there
+  installVoxtype = pkgs.writeShellScript "install-voxtype" ''
+    set -euo pipefail
+
+    target=$(cd -- "''${1:-/Applications}" && pwd -P)
+    app="$target/Voxtype.app"
+    installed=$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - \
+      "$app/Contents/Info.plist" 2>/dev/null || true)
+    if [[ "$installed" == "${voxtypeVersion}" ]]; then
+      echo "Voxtype ${voxtypeVersion} is already at $app, skipping"
+      exit 0
+    fi
+    echo "installing Voxtype ${voxtypeVersion} at $app, replacing ''${installed:-nothing}"
+
+    stage=$(/usr/bin/mktemp -d /tmp/voxtype-install.XXXXXX)
+    /usr/bin/hdiutil attach -quiet -nobrowse -noautoopen -readonly -mountpoint "$stage/dmg" ${voxtypeDmg}
+    trap '/usr/bin/hdiutil detach -quiet "$stage/dmg"' EXIT
+    /usr/bin/ditto "$stage/dmg/Voxtype.app" "$stage/Voxtype.app"
+    /usr/bin/hdiutil detach -quiet "$stage/dmg"
+    trap - EXIT
+    # The release is only linker-signed, which Gatekeeper rejects. An ad hoc
+    # signature binds Info.plist and names the bundle io.voxtype.daemon.
+    /usr/bin/codesign --force --sign - "$stage/Voxtype.app"
+
+    # Quitting Voxtype leaves its daemon running, so stop every process that
+    # runs from inside this bundle, and nothing else
+    pids=()
+    voxtype=false
+    menubar=false
+    while read -r pid cmd; do
+      if [[ "$cmd" == "$app/Contents/"* ]]; then
+        pids+=("$pid")
+      fi
+      case "$cmd" in
+        "$app/Contents/MacOS/voxtype-bin"*) voxtype=true ;;
+        "$app/Contents/MacOS/VoxtypeMenubar.app/"*) menubar=true ;;
+      esac
+    done < <(/bin/ps -x -U "$(/usr/bin/id -u)" -ww -o pid= -o command=)
+    if (( ''${#pids[@]} > 0 )); then
+      echo "stopping processes ''${pids[*]}"
+      kill -TERM "''${pids[@]}" 2>/dev/null || true
+      for _ in {1..50}; do
+        alive=false
+        for pid in "''${pids[@]}"; do
+          if kill -0 "$pid" 2>/dev/null; then
+            alive=true
+          fi
+        done
+        "$alive" || break
+        /bin/sleep 0.1
+      done
+    fi
+
+    if [[ -e "$app" ]]; then
+      /bin/mv "$app" "$stage/previous-Voxtype.app"
+      echo "moved the previous app to $stage/previous-Voxtype.app"
+    fi
+    /bin/mv "$stage/Voxtype.app" "$app"
+
+    # Reopen what was running, by path, because other copies with the same
+    # bundle ID can be registered
+    if "$voxtype"; then
+      /usr/bin/open -g "$app"
+    fi
+    if "$menubar"; then
+      /usr/bin/open -g "$app/Contents/MacOS/VoxtypeMenubar.app"
+    fi
+  '';
 in
 {
   assertions = [
@@ -97,7 +176,38 @@ in
       ${asUser} defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 64 \
         '<dict><key>enabled</key><false/><key>value</key><dict><key>parameters</key><array><integer>32</integer><integer>49</integer><integer>1048576</integer></array><key>type</key><string>standard</string></dict></dict>'
       ${asUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+
+      # As the user, who owns /Applications/Voxtype.app
+      ${asUser} ${installVoxtype}
     '';
+  };
+
+  # nix-darwin's agents rather than Home Manager's, to keep every Voxtype piece
+  # in this file. Labels are org.nixos.<name>.
+  launchd.user.agents = {
+    # Starts Voxtype through LaunchServices so it keeps its permission grants.
+    # A voxtype-bin started by launchd itself gets no microphone. It opens the
+    # app by path because other copies with the same bundle ID can be
+    # registered. open exits at once, so there is no KeepAlive.
+    voxtype.serviceConfig = {
+      ProgramArguments = [
+        "/usr/bin/open"
+        "-g"
+        "/Applications/Voxtype.app"
+      ];
+      RunAtLoad = true;
+    };
+    # command waits for the /nix/store volume to mount before it starts the
+    # overlay
+    voxtype-overlay = {
+      command = "${voxtypeOverlay}/bin/voxtype-overlay";
+      serviceConfig = {
+        RunAtLoad = true;
+        KeepAlive = true;
+        ProcessType = "Interactive";
+        LimitLoadToSessionType = "Aqua";
+      };
+    };
   };
 
   homebrew = {
