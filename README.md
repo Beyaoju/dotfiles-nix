@@ -388,6 +388,10 @@ without logging out.
 `dot doctor` reports when Voxtype is missing or not running, and passes on
 every problem `voxtype doctor` finds.
 
+`config/voxtype/config.toml` turns Voxtype's own OSD off, because the macOS app
+ships no OSD frontend and the overlay replaces it. The daemon serves the audio
+socket that the overlay reads either way.
+
 The app comes from the GitHub release DMG, pinned by version and hash. The
 `peteonrails/voxtype` Homebrew tap has a cask, but it is stale. It pins 0.7.5
 and installs the command-line binary, not the app. On each activation a script
