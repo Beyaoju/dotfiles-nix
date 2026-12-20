@@ -766,6 +766,11 @@ commit on `main` has a result.
 - The same job then runs `nix flake check`, which builds the `x86_64-linux`
   checks: the Omarchy activation package (`checks.x86_64-linux.omarchy`) and
   one check for each script in `checks/`.
+- The `Omarchy E2E (Linux)` job runs `bin/apply-omarchy` as the runner's own
+  account, `runner`, so it builds and activates `lib.mkOmarchyHome "runner"`.
+  It then runs `bin/dot doctor`, with nixpkgs' Ghostty on `PATH` in place of
+  the one Omarchy installs, and applies again to confirm the second apply
+  adds no Home Manager generation.
 - The `ShellCheck` job verifies the ShellCheck 0.12.0 download against a
   pinned SHA-256, then checks `bin/dot`, `bin/apply-macos`,
   `bin/apply-omarchy`, and `bin/lib/common.sh`.
