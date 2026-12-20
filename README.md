@@ -188,15 +188,23 @@ dot check
 ```
 
 `dot check` runs `nix fmt -- --check` on every tracked `.nix` file, then every
-invariant in `checks/*.py`, then `nix flake check --all-systems --no-build`.
-The flake check evaluates without building, so the invariants run as scripts
-here. Building checks runs them again as `checks.x86_64-linux.<name>`. Each
-script's error names the fix. It only reports. To rewrite the files the
-formatter flags, run the formatter directly:
+script in `checks/*.py`, then `nix flake check --all-systems --no-build`.
+
+- The scripts check files Nix does not evaluate: `flake.lock`, the Neovim and
+  Ghostty configs, and the workflows. The flake check evaluates without
+  building, so they run as scripts here. Building checks runs them again as
+  `checks.x86_64-linux.<name>`.
+- `checks/config.nix` checks the evaluated hosts. Homebrew activation leaves
+  unrelated formulae alone, macOS installs no `git` command, Herdr and Rex
+  config directories are not linked whole, and no tool-managed skill is
+  linked. Evaluation is enough to run it, so the flake check reports it as
+  `checks.x86_64-linux.config`.
+
+Each error names the fix. It only reports. To rewrite the files the formatter
+flags, run the formatter directly:
 
 ```sh
-nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix checks/all.nix \
-  packages/voxtype-overlay/default.nix
+nix fmt -- $(git ls-files '*.nix')
 ```
 
 ### Utility commands
@@ -764,8 +772,8 @@ commit on `main` has a result.
   With `--all-systems --no-build`, Nix evaluates the nix-darwin systems for
   `austinb` and `beyaoju` without building them.
 - The same job then runs `nix flake check`, which builds the `x86_64-linux`
-  checks: the Omarchy activation package (`checks.x86_64-linux.omarchy`) and
-  one check for each script in `checks/`.
+  checks: the Omarchy activation package (`checks.x86_64-linux.omarchy`),
+  one check for each script in `checks/`, and `checks.x86_64-linux.config`.
 - The `Omarchy E2E (Linux)` job runs `bin/apply-omarchy` as the runner's own
   account, `runner`, so it builds and activates `lib.mkOmarchyHome "runner"`.
   It then runs `bin/dot doctor`, with nixpkgs' Ghostty on `PATH` in place of
