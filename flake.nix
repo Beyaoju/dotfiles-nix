@@ -32,7 +32,7 @@
     };
 
     herdr = {
-      url = "git+https://github.com/herdrdev/herdr?ref=refs/tags/v0.8.0&shallow=1";
+      url = "git+https://github.com/herdrdev/herdr?ref=refs/tags/v0.9.5&shallow=1";
       inputs.nixpkgs.follows = "herdr-nixpkgs";
       inputs.rust-overlay.follows = "rust-overlay";
     };

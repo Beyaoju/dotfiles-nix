@@ -33,11 +33,44 @@ jobs:
       # including the aarch64-darwin ones, without building.
       - name: Check formatting, repo invariants, and every system
         run: bin/dot check
-      # Builds checks.x86_64-linux, including omarchy and macos-users.
+      # Builds checks.x86_64-linux, including omarchy and config.
       # macos-e2e-agnostic.yml builds a darwin system on pull requests that
       # touch the Mac config. macos.yml builds every account on demand.
       - name: Build the Linux checks
         run: nix flake check --print-build-logs
+
+  # The Omarchy counterpart of macos-e2e-agnostic.yml. apply-omarchy builds
+  # lib.mkOmarchyHome "$(id -un)", so the job's own account, `runner`, is the
+  # account that gets configured, and dot doctor then checks the result.
+  omarchy-e2e:
+    name: Omarchy E2E (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          use-gha-cache: true
+      - name: Apply with bin/apply-omarchy as the job user
+        run: bin/apply-omarchy
+      # A login shell gets the profile from Nix's shell setup. Omarchy installs
+      # Ghostty itself, so nixpkgs' build stands in for it.
+      - name: Put the profile and Ghostty on PATH
+        run: |
+          echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
+          nix build --inputs-from . nixpkgs#ghostty --out-link "$RUNNER_TEMP/ghostty"
+          echo "$RUNNER_TEMP/ghostty/bin" >> "$GITHUB_PATH"
+      - name: dot doctor
+        run: bin/dot doctor
+      - name: Re-apply adds no generation
+        run: |
+          before=$(home-manager generations)
+          bin/apply-omarchy
+          after=$(home-manager generations)
+          printf 'before:\n%s\nafter:\n%s\n' "$before" "$after"
+          test "$before" = "$after"
 
   shellcheck:
     name: ShellCheck

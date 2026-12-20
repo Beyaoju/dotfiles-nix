@@ -17,7 +17,7 @@ Usage: dot <command> [args]
 Commands:
   apply    Build and activate this host's configuration
   update   Pull the repository (fast-forward only), then apply
-  check    Check formatting, repo invariants, and evaluate both hosts
+  check    Check formatting, repo invariants, workflows, and both hosts
   doctor   Report broken links, failing tool configs, shadowed commands,
            unlinked agent skills, and Voxtype problems on macOS
   edit     Open the repository in $EDITOR (default nvim)
@@ -82,6 +82,8 @@ cmd_check() {
 
   nix fmt -- --check "${nix_files[@]}"
   run_repo_invariants
+  # actionlint also runs ShellCheck on every workflow's run: scripts.
+  nix shell --inputs-from . nixpkgs#actionlint nixpkgs#shellcheck --command actionlint
   nix flake check --all-systems --no-build
 }
 
@@ -151,27 +153,41 @@ check_managed_links() {
 
 check_command() {
   local label=$1
+  local output
   shift
 
   if ! command -v "$1" >/dev/null 2>&1; then
-    fail "$label: $1 is not on PATH"
-  elif "$@" </dev/null >/dev/null 2>&1; then
+    fail "$label: $1 not found"
+  elif output=$("$@" </dev/null 2>&1); then
     ok "$label passed"
   else
     fail "$label failed"
+    printf '%s\n' "$output" | sed 's/^/     /'
   fi
 }
 
 check_verification_commands() {
-  check_command "nvim --headless '+qa'" nvim --headless '+qa'
+  # nvim exits 0 even when its config throws, so the check exits 1 itself if
+  # startup left an error, once lazy.nvim's deferred plugin setup has run.
+  check_command "nvim startup" nvim --headless \
+    '+lua vim.schedule(function() if vim.v.errmsg ~= "" then vim.cmd.cquit() end vim.cmd.qall({ bang = true }) end)'
   check_command "herdr config check" herdr config check
 
+  # Ghostty refuses to start on a key or theme its build does not know.
   if [[ "$(uname -s)" == Darwin ]]; then
+    # The cask installs the app without a ghostty command on PATH.
+    check_command "ghostty +validate-config" \
+      /Applications/Ghostty.app/Contents/MacOS/ghostty +validate-config
     if command -v rex >/dev/null 2>&1; then
       check_command "rex config check" rex config check
     else
       warn "rex config check skipped: rex is not on PATH"
     fi
+  elif command -v ghostty >/dev/null 2>&1; then
+    check_command "ghostty +validate-config" ghostty +validate-config
+  else
+    # Omarchy installs Ghostty itself, so it can be absent here.
+    warn "ghostty +validate-config skipped: ghostty is not on PATH"
   fi
 }
 

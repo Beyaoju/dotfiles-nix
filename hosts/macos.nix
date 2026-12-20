@@ -12,7 +12,7 @@ let
   # brew fails at startup.
   brewSrcRef = (lib.importJSON ../flake.lock).nodes.brew-src.original.ref;
   nixHomebrewRef = "refs/tags/${config.nix-homebrew.package.version}";
-  asUser = ''launchctl asuser "$(id -u -- ${username})" sudo --user=${username} --'';
+  asUser = ''launchctl asuser "$(id -u -- ${username})" sudo --user=${username} --set-home --'';
 
   # Tinycast stores each shortcut as a JSON string, in Carbon's modifier masks
   # and virtual key codes
@@ -186,6 +186,9 @@ in
 
       # As the user, who owns /Applications/Voxtype.app
       ${asUser} ${installVoxtype}
+
+      # Without --target, setup skill fails when no coding agent is installed.
+      ${asUser} /Applications/Voxtype.app/Contents/MacOS/voxtype-bin setup skill --target all
     '';
   };
 

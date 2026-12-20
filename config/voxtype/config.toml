@@ -13,3 +13,8 @@ enabled = false
 
 [audio]
 keep_failed_recordings = false
+
+# The macOS app ships no OSD frontend. packages/voxtype-overlay draws the
+# waveform from audio.sock, which the daemon serves with the OSD off too.
+[osd]
+enabled = false
