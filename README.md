@@ -94,7 +94,7 @@ as `./bin/dot`.
 | `dot apply` | Builds and activates this host's configuration through `bin/apply-macos` or `bin/apply-omarchy`. |
 | `dot update` | Runs `git pull --ff-only`, then `dot apply`. |
 | `dot doctor` | Compares the live environment with the repository. It exits 1 if any check fails. |
-| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, the scripts in `checks/`, then `nix flake check --all-systems --no-build`. It changes nothing. |
+| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, the scripts in `checks/`, actionlint on the workflows, then `nix flake check --all-systems --no-build`. It changes nothing. |
 | `dot edit` | Opens the repository in `$EDITOR`, or in `nvim` when `$EDITOR` is unset. |
 | `dot help` | Prints usage. `dot` with no arguments does the same. |
 
@@ -188,7 +188,8 @@ dot check
 ```
 
 `dot check` runs `nix fmt -- --check` on every tracked `.nix` file, then every
-script in `checks/*.py`, then `nix flake check --all-systems --no-build`.
+script in `checks/*.py`, then actionlint, then
+`nix flake check --all-systems --no-build`.
 
 - The scripts check files Nix does not evaluate: `flake.lock`, the Neovim and
   Ghostty configs, and the workflows. The flake check evaluates without
@@ -199,6 +200,8 @@ script in `checks/*.py`, then `nix flake check --all-systems --no-build`.
   config directories are not linked whole, and no tool-managed skill is
   linked. Evaluation is enough to run it, so the flake check reports it as
   `checks.x86_64-linux.config`.
+- actionlint checks the workflow files, including ShellCheck on each `run:`
+  script. It and ShellCheck come from the `nixpkgs` that `flake.lock` pins.
 
 Each error names the fix. It only reports. To rewrite the files the formatter
 flags, run the formatter directly:
@@ -768,7 +771,8 @@ pull request's older run. Each push to `main` gets its own run, so every
 commit on `main` has a result.
 
 - The `Nix (Linux)` job runs `bin/dot check`, which runs `nix fmt -- --check`,
-  the scripts in `checks/`, and `nix flake check --all-systems --no-build`.
+  the scripts in `checks/`, actionlint, and
+  `nix flake check --all-systems --no-build`.
   With `--all-systems --no-build`, Nix evaluates the nix-darwin systems for
   `austinb` and `beyaoju` without building them.
 - The same job then runs `nix flake check`, which builds the `x86_64-linux`
