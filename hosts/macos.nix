@@ -179,6 +179,11 @@ in
         '<dict><key>enabled</key><false/><key>value</key><dict><key>parameters</key><array><integer>32</integer><integer>49</integer><integer>1048576</integer></array><key>type</key><string>standard</string></dict></dict>'
       ${asUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
 
+      # TextInputSwitcher handles the Fn key and reads AppleFnUsageType only
+      # when it starts. It ignores SIGTERM, and launchd starts it again on the
+      # next Fn press. pkill exits 1 when it is not running.
+      /usr/bin/pkill -KILL -x -u ${username} TextInputSwitcher || [ $? -eq 1 ]
+
       # As the user, who owns /Applications/Voxtype.app
       ${asUser} ${installVoxtype}
     '';

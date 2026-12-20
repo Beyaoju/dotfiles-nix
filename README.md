@@ -380,7 +380,10 @@ as replaced. Change settings in `config/voxtype/config.toml` or with
 
 Voxtype's hotkey is Fn. macOS binds Fn to Emoji & Symbols by default, so
 `hosts/macos.nix` sets **Press 🌐 key to** to **Do Nothing** through
-`system.defaults.hitoolbox.AppleFnUsageType`.
+`system.defaults.hitoolbox.AppleFnUsageType`. `TextInputSwitcher`, the macOS
+process that handles Fn, reads that setting only when it starts, so activation
+stops it. launchd starts it again on the next Fn press, and the setting applies
+without logging out.
 
 `dot doctor` reports when Voxtype is missing or not running, and passes on
 every problem `voxtype doctor` finds.
