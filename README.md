@@ -238,6 +238,7 @@ installs:
 - Download tools required by `lazy.nvim` and Mason
 - Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
 - The Rex CLI on `PATH` on macOS
+- A `voxtype` command on macOS that runs Voxtype's `voxtype-bin`
 - A `dot` command that runs `~/.dotfiles/bin/dot`
 
 **`hosts/macos.nix`** holds what only the Mac installs. nix-homebrew installs
@@ -367,8 +368,10 @@ it at login, and runs a small waveform overlay beside it.
 because Omarchy manages its own Voxtype. Voxtype's Settings app saves by
 replacing that link with a plain file, and `dot doctor` then reports the link
 as replaced. Change settings in `config/voxtype/config.toml` or with
-`voxtype-bin config set`, which writes through the link. `voxtype-bin` sits in
-`/Applications/Voxtype.app/Contents/MacOS` and is not on `PATH`.
+`voxtype config set`, which writes through the link. The app's binary is
+`/Applications/Voxtype.app/Contents/MacOS/voxtype-bin`. Home Manager installs a
+`voxtype` command that runs it, so Voxtype's docs and the fixes that
+`voxtype doctor` prints work as written.
 
 Voxtype's hotkey is Fn. macOS binds Fn to Emoji & Symbols by default, so
 `hosts/macos.nix` sets **Press 🌐 key to** to **Do Nothing** through
@@ -398,7 +401,7 @@ the install. Download the model, then open Voxtype once to grant its
 permissions:
 
 ```sh
-/Applications/Voxtype.app/Contents/MacOS/voxtype-bin setup --download --model base.en
+voxtype setup --download --model base.en
 open /Applications/Voxtype.app
 ```
 

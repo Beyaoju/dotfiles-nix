@@ -109,6 +109,9 @@ in
       pkgs.git
       pkgs.nerd-fonts.hack
       pkgs.wl-clipboard
+    ]
+    ++ lib.optionals pkgs.stdenv.isDarwin [
+      (pkgs.writeShellScriptBin "voxtype" ''exec /Applications/Voxtype.app/Contents/MacOS/voxtype-bin "$@"'')
     ];
 
     # Rex has no Homebrew cask and updates itself, and `rex server install`
