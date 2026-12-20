@@ -313,9 +313,11 @@ fail on them.
 
 Skills that a tool installs and updates itself stay local and untracked.
 Examples are the `plannotator` skills, `visual-explainer`, `rex` from
-`rex skill setup`, and the `twg` skills. Their tools rewrite them on update, so
-a tracked copy would drift from the tool's version. They sit beside the
-managed links in the same two directories, and Home Manager leaves them alone.
+`rex skill setup`, the `twg` skills, and `voxtype-setup`, which macOS
+activation writes with `voxtype setup skill`. Their tools rewrite them on
+update, so a tracked copy would drift from the tool's version. They sit beside
+the managed links in the same two directories, and Home Manager leaves them
+alone.
 
 A flake sees only files that git knows about. Nix evaluates this flake from the
 tracked files, so `builtins.readDir` never sees an untracked skill directory,
@@ -399,6 +401,13 @@ without logging out.
 
 `dot doctor` reports when Voxtype is missing or not running, and passes on
 every problem `voxtype doctor` finds.
+
+`config/voxtype/config.toml` turns Voxtype's own OSD off, because the macOS app
+ships no OSD frontend and the overlay replaces it. The daemon serves the audio
+socket that the overlay reads either way. Each activation also runs
+`voxtype setup skill --target all`. It writes the `voxtype-setup` skill for
+coding agents to `~/.claude/skills` and `~/.agents/skills`, matched to the
+installed Voxtype version, and leaves a copy you edited alone.
 
 The app comes from the GitHub release DMG, pinned by version and hash. The
 `peteonrails/voxtype` Homebrew tap has a cask, but it is stale. It pins 0.7.5
