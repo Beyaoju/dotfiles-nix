@@ -95,7 +95,7 @@ as `./bin/dot`.
 | `dot apply` | Builds and activates this host's configuration through `bin/apply-macos` or `bin/apply-omarchy`. |
 | `dot update` | Runs `git pull --ff-only`, then `dot apply`. |
 | `dot doctor` | Compares the live environment with the repository. It exits 1 if any check fails. |
-| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, the scripts in `checks/`, then `nix flake check --all-systems --no-build`. It changes nothing. |
+| `dot check` | Runs `nix fmt -- --check` on every tracked `.nix` file, the scripts in `checks/`, actionlint on the workflows, then `nix flake check --all-systems --no-build`. It changes nothing. |
 | `dot edit` | Opens the repository in `$EDITOR`, or in `nvim` when `$EDITOR` is unset. |
 | `dot help` | Prints usage. `dot` with no arguments does the same. |
 
@@ -113,16 +113,15 @@ dot apply
 
 Builds and activates this host's configuration. `dot apply` hands off to
 `bin/apply-macos` or `bin/apply-omarchy`. Those scripts verify the current
-platform. On macOS, apply builds `darwinConfigurations` for the current user.
+platform. On macOS, apply builds `lib.mkDarwin` for the current user.
 On Omarchy, apply checks the current username before changing anything.
 
 **What it does on macOS:**
 
 1. Confirms the platform is macOS and that Nix is available.
 2. Creates `~/.dotfiles` as a link to the checkout when it does not exist.
-3. Builds `darwinConfigurations.<current user>`. If that account is not in
-   `users.macos`, apply stops and tells you to add it beside the accounts
-   already there.
+3. Builds `lib.mkDarwin "<current user>"`, so any account can apply without
+   being named in `flake.nix`.
 4. Requests administrator access only to update the system profile and
    activate the already built closure. Activation installs Homebrew packages,
    applies macOS defaults, and links the Home Manager files.
@@ -194,15 +193,26 @@ dot check
 ```
 
 `dot check` runs `nix fmt -- --check` on every tracked `.nix` file, then every
-invariant in `checks/*.py`, then `nix flake check --all-systems --no-build`.
-The flake check evaluates without building, so the invariants run as scripts
-here. Building checks runs them again as `checks.x86_64-linux.<name>`. Each
-script's error names the fix. It only reports. To rewrite the files the
-formatter flags, run the formatter directly:
+script in `checks/*.py`, then actionlint, then
+`nix flake check --all-systems --no-build`.
+
+- The scripts check files Nix does not evaluate: `flake.lock`, the Neovim and
+  Ghostty configs, and the workflows. The flake check evaluates without
+  building, so they run as scripts here. Building checks runs them again as
+  `checks.x86_64-linux.<name>`.
+- `checks/config.nix` checks the evaluated hosts. Homebrew activation leaves
+  unrelated formulae alone, macOS installs no `git` command, Herdr and Rex
+  config directories are not linked whole, and no tool-managed skill is
+  linked. Evaluation is enough to run it, so the flake check reports it as
+  `checks.x86_64-linux.config`.
+- actionlint checks the workflow files, including ShellCheck on each `run:`
+  script. It and ShellCheck come from the `nixpkgs` that `flake.lock` pins.
+
+Each error names the fix. It only reports. To rewrite the files the formatter
+flags, run the formatter directly:
 
 ```sh
-nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix checks/all.nix \
-  packages/voxtype-overlay/default.nix
+nix fmt -- $(git ls-files '*.nix')
 ```
 
 ### Utility commands
@@ -241,7 +251,7 @@ installs:
 - ripgrep, fd, fzf, jq, and lazygit
 - Node.js and Prettier
 - Download tools required by `lazy.nvim` and Mason
-- Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
+- Git, Herdr `v0.9.5`, Hack Nerd Font, and `wl-clipboard` on Linux
 - The Rex CLI on `PATH` on macOS
 - A `voxtype` command on macOS that runs Voxtype's `voxtype-bin`
 - A `dot` command that runs `~/.dotfiles/bin/dot`
@@ -351,7 +361,9 @@ as a hard error rather than warning about it, so a key one platform's build
 does not recognise would stop the terminal from starting. `config/ghostty/config`
 holds only keys both builds share and ends with `config-file = ?platform.conf`,
 which resolves relative to the file's own directory. `modules/home.nix` links
-exactly one platform file there.
+exactly one platform file there. `dot doctor` runs Ghostty's own validator on
+the linked files, and CI runs it on both hosts, with the cask's Ghostty on
+macOS and nixpkgs' Ghostty for Omarchy.
 
 The platform files also settle who owns the colours. macOS pins Catppuccin
 Mocha directly. Omarchy includes the generated theme's `ghostty.conf`, so
@@ -744,14 +756,27 @@ shadows a Home Manager command, and on macOS that Voxtype is ready:
 dot doctor
 ```
 
-The commands below are the manual form of those checks. `dot doctor` runs
-`nvim --headless '+qa'` and `herdr config check` itself:
+The commands below are the manual form of those checks. A failing check prints
+the tool's output under its `fail` line. Neovim exits 0 even when its
+configuration throws, so read what `nvim --headless '+qa'` prints rather than
+its exit status. `dot doctor` instead fails the check when startup leaves an
+error in `v:errmsg`, after lazy.nvim has set up the plugins:
 
 ```sh
 command -v nvim
 command -v herdr
 nvim --headless '+qa'
 herdr config check
+```
+
+Ghostty treats an unknown key or theme as a hard error and does not start.
+`dot doctor` runs Ghostty's own validator on the linked config. On macOS that
+is the cask's binary, which is not on `PATH`. On Omarchy it is whichever
+`ghostty` is on `PATH`, and the check warns when there is none:
+
+```sh
+/Applications/Ghostty.app/Contents/MacOS/ghostty +validate-config  # macOS
+ghostty +validate-config                                           # Omarchy
 ```
 
 On macOS, once Rex.app is installed, `rex` should resolve inside its server
@@ -778,12 +803,18 @@ pull request's older run. Each push to `main` gets its own run, so every
 commit on `main` has a result.
 
 - The `Nix (Linux)` job runs `bin/dot check`, which runs `nix fmt -- --check`,
-  the scripts in `checks/`, and `nix flake check --all-systems --no-build`.
+  the scripts in `checks/`, actionlint, and
+  `nix flake check --all-systems --no-build`.
   With `--all-systems --no-build`, Nix evaluates the nix-darwin systems for
   `austinb` and `beyaoju` without building them.
 - The same job then runs `nix flake check`, which builds the `x86_64-linux`
-  checks: the Omarchy activation package (`checks.x86_64-linux.omarchy`) and
-  one check for each script in `checks/`.
+  checks: the Omarchy activation package (`checks.x86_64-linux.omarchy`),
+  one check for each script in `checks/`, and `checks.x86_64-linux.config`.
+- The `Omarchy E2E (Linux)` job runs `bin/apply-omarchy` as the runner's own
+  account, `runner`, so it builds and activates `lib.mkOmarchyHome "runner"`.
+  It then runs `bin/dot doctor`, with nixpkgs' Ghostty on `PATH` in place of
+  the one Omarchy installs, and applies again to confirm the second apply
+  adds no Home Manager generation.
 - The `ShellCheck` job verifies the ShellCheck 0.12.0 download against a
   pinned SHA-256, then checks `bin/dot`, `bin/apply-macos`,
   `bin/apply-omarchy`, and `bin/lib/common.sh`.
@@ -794,8 +825,9 @@ commit on `main` has a result.
 runs on `macos-latest` from the Actions tab and on pull requests that touch
 `flake.nix`, `flake.lock`, `hosts/macos.nix`, `modules/home.nix`, `bin/`,
 `config/`, or the workflow file. It runs `bin/apply-macos` as the runner's
-console user, `runner`, then checks the new system, the Ghostty links, and
-the Spotlight shortcut that activation turns off.
+console user, `runner`, then checks the new system, the Ghostty links, that
+Ghostty accepts the linked config, and the Spotlight shortcut that activation
+turns off.
 
 **macOS** (`.github/workflows/macos.yml`) builds every
 `darwinConfigurations.<account>.system` on `macos-latest`. It reads the
