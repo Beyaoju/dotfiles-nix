@@ -73,7 +73,9 @@ jobs:
 
       - name: Named outputs are the same derivations as lib.mkDarwin
         run: |
-          for u in austinb beyaoju; do
+          names=$(nix eval --raw .#darwinConfigurations --apply 'c: toString (builtins.attrNames c)')
+          test -n "$names"
+          for u in $names; do
             named=$(nix eval --raw ".#darwinConfigurations.$u.system.drvPath")
             built=$(nix eval --raw .#lib --apply "l: (l.mkDarwin \"$u\").system.drvPath")
             echo "$u named=$named lib=$built"

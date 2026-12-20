@@ -33,7 +33,7 @@ jobs:
       # including the aarch64-darwin ones, without building.
       - name: Check formatting, repo invariants, and every system
         run: bin/dot check
-      # Builds checks.x86_64-linux, including omarchy and macos-users.
+      # Builds checks.x86_64-linux, including omarchy and config.
       # macos-e2e-agnostic.yml builds a darwin system on pull requests that
       # touch the Mac config. macos.yml builds every account on demand.
       - name: Build the Linux checks
