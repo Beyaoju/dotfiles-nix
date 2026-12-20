@@ -19,7 +19,7 @@ Commands:
   update   Pull the repository (fast-forward only), then apply
   check    Check formatting, repo invariants, workflows, and both hosts
   doctor   Report broken links, failing tool configs, shadowed commands,
-           and unlinked agent skills
+           unlinked agent skills, and Voxtype problems on macOS
   edit     Open the repository in $EDITOR (default nvim)
   help     Show this message
 EOF
@@ -272,6 +272,44 @@ check_agent_skills() {
   fi
 }
 
+check_voxtype() {
+  local app=/Applications/Voxtype.app
+  local bin="$app/Contents/MacOS/voxtype-bin"
+  local state report total severity message
+  local passed=0
+
+  if [[ ! -x "$bin" ]]; then
+    fail "voxtype: $app is missing; run dot apply"
+    return
+  fi
+
+  state=$("$bin" status 2>/dev/null) || state=""
+  case "$state" in
+    stopped) fail "voxtype: not running; open $app" ;;
+    "") fail "voxtype: voxtype status printed nothing; run voxtype status" ;;
+    *) ok "voxtype: running, $state" ;;
+  esac
+
+  # doctor exits 1 when a check fails and prints the report either way
+  report=$("$bin" doctor --json 2>/dev/null) || true
+  if ! total=$(jq -er '.checks | arrays | length' <<<"$report" 2>/dev/null); then
+    fail "voxtype doctor: no report; run voxtype doctor"
+    return
+  fi
+
+  while IFS=$'\t' read -r severity message; do
+    case "$severity" in
+      ok) passed=$((passed + 1)) ;;
+      warn) warn "voxtype: $message" ;;
+      *) fail "voxtype: $message" ;;
+    esac
+  done < <(jq -r '.checks[] | [.severity, .message + (if .fix then "; " + .fix else "" end)] | @tsv' <<<"$report")
+
+  if [[ "$passed" -gt 0 ]]; then
+    ok "voxtype doctor: $passed of $total checks passed"
+  fi
+}
+
 cmd_doctor() {
   local files=""
 
@@ -286,6 +324,9 @@ cmd_doctor() {
     check_shadowed_commands
   fi
   check_agent_skills "$files"
+  if [[ "$(uname -s)" == Darwin ]]; then
+    check_voxtype
+  fi
 
   printf '\ndoctor: %d ok, %d warn, %d fail\n' "$ok_count" "$warn_count" "$fail_count"
   [[ "$fail_count" -eq 0 ]]

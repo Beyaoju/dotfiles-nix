@@ -23,7 +23,8 @@ checks, and diagnoses the configuration on either host.
 - **Live configuration.** Home Manager links config files out of the Nix store
   into this repository, so a config-only edit takes effect without a rebuild.
 - **Health checks.** `dot doctor` compares the live environment with the
-  repository and reports broken links, failing configs, and shadowed commands.
+  repository and reports broken links, failing configs, shadowed commands,
+  and Voxtype problems.
 - **Agent support.** `AGENTS.md` tells coding agents how to work here, and
   skills in `agents/skills/` are linked into Claude Code and the shared
   `~/.agents/skills` directory.
@@ -169,7 +170,7 @@ dot doctor
 
 Compares the live environment with the repository. Each result line starts
 with `ok`, `warn`, or `fail`, and the command exits 1 if any check fails.
-`dot doctor` runs five checks:
+`dot doctor` runs six checks:
 
 1. `~/.dotfiles` resolves to this repository.
 2. Every link that the active Home Manager generation manages is in place and
@@ -180,6 +181,10 @@ with `ok`, `warn`, or `fail`, and the command exits 1 if any check fails.
 5. Each skill in `agents/skills/` has a `SKILL.md`, is tracked by git, and is
    linked by the active generation. A missing `SKILL.md` fails. An untracked
    or unlinked skill warns.
+6. On macOS, Voxtype is installed and running, and `voxtype doctor` finds no
+   problem. Each problem it finds, such as a speech model that is not
+   downloaded, is passed on with Voxtype's own fix. Its errors fail and its
+   warnings warn.
 
 #### `dot check`
 
@@ -248,6 +253,7 @@ installs:
 - Download tools required by `lazy.nvim` and Mason
 - Git, Herdr `v0.9.5`, Hack Nerd Font, and `wl-clipboard` on Linux
 - The Rex CLI on `PATH` on macOS
+- A `voxtype` command on macOS that runs Voxtype's `voxtype-bin`
 - A `dot` command that runs `~/.dotfiles/bin/dot`
 
 **`hosts/macos.nix`** holds what only the Mac installs. nix-homebrew installs
@@ -379,8 +385,20 @@ it at login, and runs a small waveform overlay beside it.
 because Omarchy manages its own Voxtype. Voxtype's Settings app saves by
 replacing that link with a plain file, and `dot doctor` then reports the link
 as replaced. Change settings in `config/voxtype/config.toml` or with
-`voxtype-bin config set`, which writes through the link. `voxtype-bin` sits in
-`/Applications/Voxtype.app/Contents/MacOS` and is not on `PATH`.
+`voxtype config set`, which writes through the link. The app's binary is
+`/Applications/Voxtype.app/Contents/MacOS/voxtype-bin`. Home Manager installs a
+`voxtype` command that runs it, so Voxtype's docs and the fixes that
+`voxtype doctor` prints work as written.
+
+Voxtype's hotkey is Fn. macOS binds Fn to Emoji & Symbols by default, so
+`hosts/macos.nix` sets **Press 🌐 key to** to **Do Nothing** through
+`system.defaults.hitoolbox.AppleFnUsageType`. `TextInputSwitcher`, the macOS
+process that handles Fn, reads that setting only when it starts, so activation
+stops it. launchd starts it again on the next Fn press, and the setting applies
+without logging out.
+
+`dot doctor` reports when Voxtype is missing or not running, and passes on
+every problem `voxtype doctor` finds.
 
 The app comes from the GitHub release DMG, pinned by version and hash. The
 `peteonrails/voxtype` Homebrew tap has a cask, but it is stale. It pins 0.7.5
@@ -399,6 +417,9 @@ menu bar app then reopen from the new bundle if they were running before.
 macOS ties Voxtype's Accessibility, Input Monitoring, and Microphone grants to
 the app's CDHash, the hash of its code signature. A new version has a new
 CDHash, so grant the three permissions again after `dot apply` installs it.
+This configuration cannot grant them. Only a configuration profile from an
+MDM server can pre-approve privacy permissions, and even such a profile
+cannot allow Microphone or Input Monitoring.
 
 The speech model is not part of this configuration. On a new Mac, activation
 installs Voxtype but does not open it, because the login agent runs before
@@ -406,7 +427,7 @@ the install. Download the model, then open Voxtype once to grant its
 permissions:
 
 ```sh
-/Applications/Voxtype.app/Contents/MacOS/voxtype-bin setup --download --model base.en
+voxtype setup --download --model base.en
 open /Applications/Voxtype.app
 ```
 
@@ -719,8 +740,8 @@ git push
 
 Before activation, `dot check` evaluates both hosts. After activation, run
 `dot doctor`. It confirms that the managed links match the active generation,
-that each tool accepts its configuration, and that no earlier `PATH` entry
-shadows a Home Manager command:
+that each tool accepts its configuration, that no earlier `PATH` entry
+shadows a Home Manager command, and on macOS that Voxtype is ready:
 
 ```sh
 dot doctor
