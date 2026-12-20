@@ -23,7 +23,8 @@ checks, and diagnoses the configuration on either host.
 - **Live configuration.** Home Manager links config files out of the Nix store
   into this repository, so a config-only edit takes effect without a rebuild.
 - **Health checks.** `dot doctor` compares the live environment with the
-  repository and reports broken links, failing configs, and shadowed commands.
+  repository and reports broken links, failing configs, shadowed commands,
+  and Voxtype problems.
 - **Agent support.** `AGENTS.md` tells coding agents how to work here, and
   skills in `agents/skills/` are linked into Claude Code and the shared
   `~/.agents/skills` directory.
@@ -170,7 +171,7 @@ dot doctor
 
 Compares the live environment with the repository. Each result line starts
 with `ok`, `warn`, or `fail`, and the command exits 1 if any check fails.
-`dot doctor` runs five checks:
+`dot doctor` runs six checks:
 
 1. `~/.dotfiles` resolves to this repository.
 2. Every link that the active Home Manager generation manages is in place and
@@ -181,6 +182,10 @@ with `ok`, `warn`, or `fail`, and the command exits 1 if any check fails.
 5. Each skill in `agents/skills/` has a `SKILL.md`, is tracked by git, and is
    linked by the active generation. A missing `SKILL.md` fails. An untracked
    or unlinked skill warns.
+6. On macOS, Voxtype is installed and running, and `voxtype doctor` finds no
+   problem. Each problem it finds, such as a speech model that is not
+   downloaded, is passed on with Voxtype's own fix. Its errors fail and its
+   warnings warn.
 
 #### `dot check`
 
@@ -376,6 +381,9 @@ as replaced. Change settings in `config/voxtype/config.toml` or with
 Voxtype's hotkey is Fn. macOS binds Fn to Emoji & Symbols by default, so
 `hosts/macos.nix` sets **Press 🌐 key to** to **Do Nothing** through
 `system.defaults.hitoolbox.AppleFnUsageType`.
+
+`dot doctor` reports when Voxtype is missing or not running, and passes on
+every problem `voxtype doctor` finds.
 
 The app comes from the GitHub release DMG, pinned by version and hash. The
 `peteonrails/voxtype` Homebrew tap has a cask, but it is stale. It pins 0.7.5
@@ -714,8 +722,8 @@ git push
 
 Before activation, `dot check` evaluates both hosts. After activation, run
 `dot doctor`. It confirms that the managed links match the active generation,
-that each tool accepts its configuration, and that no earlier `PATH` entry
-shadows a Home Manager command:
+that each tool accepts its configuration, that no earlier `PATH` entry
+shadows a Home Manager command, and on macOS that Voxtype is ready:
 
 ```sh
 dot doctor
