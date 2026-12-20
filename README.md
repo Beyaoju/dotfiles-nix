@@ -370,6 +370,10 @@ as replaced. Change settings in `config/voxtype/config.toml` or with
 `voxtype-bin config set`, which writes through the link. `voxtype-bin` sits in
 `/Applications/Voxtype.app/Contents/MacOS` and is not on `PATH`.
 
+Voxtype's hotkey is Fn. macOS binds Fn to Emoji & Symbols by default, so
+`hosts/macos.nix` sets **Press 🌐 key to** to **Do Nothing** through
+`system.defaults.hitoolbox.AppleFnUsageType`.
+
 The app comes from the GitHub release DMG, pinned by version and hash. The
 `peteonrails/voxtype` Homebrew tap has a cask, but it is stale. It pins 0.7.5
 and installs the command-line binary, not the app. On each activation a script

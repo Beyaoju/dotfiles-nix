@@ -146,6 +146,8 @@ in
       launchanim = false;
       mineffect = "scale";
     };
+    # Voxtype's hotkey is Fn, which macOS also binds to Emoji & Symbols
+    defaults.hitoolbox.AppleFnUsageType = "Do Nothing";
 
     defaults.CustomUserPreferences."com.tinycast.app" = {
       "hotkey.togglePalette" = shortcut cmd 49; # space
