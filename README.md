@@ -402,6 +402,9 @@ menu bar app then reopen from the new bundle if they were running before.
 macOS ties Voxtype's Accessibility, Input Monitoring, and Microphone grants to
 the app's CDHash, the hash of its code signature. A new version has a new
 CDHash, so grant the three permissions again after `dot apply` installs it.
+This configuration cannot grant them. Only a configuration profile from an
+MDM server can pre-approve privacy permissions, and even such a profile
+cannot allow Microphone or Input Monitoring.
 
 The speech model is not part of this configuration. On a new Mac, activation
 installs Voxtype but does not open it, because the login agent runs before
