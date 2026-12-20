@@ -186,6 +186,9 @@ in
 
       # As the user, who owns /Applications/Voxtype.app
       ${asUser} ${installVoxtype}
+
+      # Without --target, setup skill fails when no coding agent is installed.
+      ${asUser} /Applications/Voxtype.app/Contents/MacOS/voxtype-bin setup skill --target all
     '';
   };
 
