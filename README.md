@@ -353,7 +353,9 @@ as a hard error rather than warning about it, so a key one platform's build
 does not recognise would stop the terminal from starting. `config/ghostty/config`
 holds only keys both builds share and ends with `config-file = ?platform.conf`,
 which resolves relative to the file's own directory. `modules/home.nix` links
-exactly one platform file there.
+exactly one platform file there. `dot doctor` runs Ghostty's own validator on
+the linked files, and CI runs it on both hosts, with the cask's Ghostty on
+macOS and nixpkgs' Ghostty for Omarchy.
 
 The platform files also settle who owns the colours. macOS pins Catppuccin
 Mocha directly. Omarchy includes the generated theme's `ghostty.conf`, so
