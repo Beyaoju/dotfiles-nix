@@ -185,5 +185,10 @@ in
         "${dotfiles}/config/ghostty/omarchy.conf"
     );
   }
+  # Omarchy manages its own Voxtype config
+  // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    ".config/voxtype/config.toml".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/config/voxtype/config.toml";
+  }
   // agentSkillLinks;
 }
