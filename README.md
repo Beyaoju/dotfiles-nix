@@ -63,11 +63,14 @@ The first apply puts `dot` on `PATH`. Open a new shell to pick it up. Running
 │   ├── herdr/config.toml
 │   ├── nvim/
 │   ├── rex/init.lua
-│   └── starship.toml
+│   ├── starship.toml
+│   └── voxtype/config.toml
 ├── hosts/
-│   ├── macos.nix         # nix-darwin, Homebrew, and macOS defaults
+│   ├── macos.nix         # nix-darwin, Homebrew, macOS defaults, and Voxtype
 │   └── omarchy.nix       # Generic Linux settings for Home Manager
 ├── modules/home.nix      # Shared packages, programs, and links
+├── packages/
+│   └── voxtype-overlay/  # Voxtype's waveform overlay, one Swift file
 ├── flake.nix             # Inputs, host users, outputs, checks, and formatter
 ├── flake.lock            # Pinned inputs
 ├── .github/              # GitHub Actions workflows and the Dependabot config
@@ -193,7 +196,8 @@ script's error names the fix. It only reports. To rewrite the files the
 formatter flags, run the formatter directly:
 
 ```sh
-nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix checks/all.nix
+nix fmt -- flake.nix hosts/macos.nix hosts/omarchy.nix modules/home.nix checks/all.nix \
+  packages/voxtype-overlay/default.nix
 ```
 
 ### Utility commands
@@ -248,6 +252,9 @@ because that avoids source-only Rust dependencies some managed networks block.
 The Homebrew activation is idempotent and does not automatically update or
 remove unrelated formulae. Apple's system Git remains in use on macOS so it can
 honor system-managed certificate authorities.
+
+`hosts/macos.nix` also installs Voxtype from its release DMG rather than from
+Homebrew, as [Voxtype](#voxtype) explains.
 
 #### Pinned inputs
 
@@ -352,6 +359,59 @@ Omarchy 4's default terminal is foot. This checkout does not replace
 `~/.config/foot/foot.ini`, so foot keeps the theme include Omarchy ships.
 The Ghostty files here are for the Ghostty window this configuration manages.
 
+#### Voxtype
+
+Voxtype is the dictation app on macOS. `hosts/macos.nix` installs it, starts
+it at login, and runs a small waveform overlay beside it.
+`config/voxtype/config.toml` holds its settings and is linked on macOS only,
+because Omarchy manages its own Voxtype. Voxtype's Settings app saves by
+replacing that link with a plain file, and `dot doctor` then reports the link
+as replaced. Change settings in `config/voxtype/config.toml` or with
+`voxtype-bin config set`, which writes through the link. `voxtype-bin` sits in
+`/Applications/Voxtype.app/Contents/MacOS` and is not on `PATH`.
+
+The app comes from the GitHub release DMG, pinned by version and hash. The
+`peteonrails/voxtype` Homebrew tap has a cask, but it is stale. It pins 0.7.5
+and installs the command-line binary, not the app. On each activation a script
+compares `/Applications/Voxtype.app` with the pinned version and does nothing
+when they match. Otherwise it copies the app out of the DMG with `ditto` and
+signs it ad hoc with `codesign --force --sign -`, as your user. The release is
+only linker-signed, and Gatekeeper rejects it as shipped. The ad hoc signature
+binds `Info.plist` and gives the bundle the identifier `io.voxtype.daemon`.
+
+Before it replaces an older app, the script stops every process that runs
+from inside the bundle. Quitting Voxtype is not enough, because its daemon
+keeps running. The old app moves to a directory under `/tmp`. Voxtype and its
+menu bar app then reopen from the new bundle if they were running before.
+
+macOS ties Voxtype's Accessibility, Input Monitoring, and Microphone grants to
+the app's CDHash, the hash of its code signature. A new version has a new
+CDHash, so grant the three permissions again after `dot apply` installs it.
+
+The speech model is not part of this configuration. On a new Mac, activation
+installs Voxtype but does not open it, because the login agent runs before
+the install. Download the model, then open Voxtype once to grant its
+permissions:
+
+```sh
+/Applications/Voxtype.app/Contents/MacOS/voxtype-bin setup --download --model base.en
+open /Applications/Voxtype.app
+```
+
+Two launch agents run at login. `org.nixos.voxtype` runs
+`open -g /Applications/Voxtype.app`, so LaunchServices starts the app with its
+permission grants. A `voxtype-bin` that launchd starts directly gets no
+microphone. Leave **Start at Login** off in Voxtype's menu bar for the same
+reason, because it writes a launchd agent of its own.
+`org.nixos.voxtype-overlay` keeps the overlay running.
+
+The overlay in `packages/voxtype-overlay/` is one Swift file. nixpkgs' Swift
+is not in the binary cache for Darwin, so building with it would compile the
+whole toolchain. The package uses the Xcode Command Line Tools' `swiftc`
+instead. That build is impure. It works because Nix on this Mac runs with
+`sandbox = false`, and it needs the Command Line Tools, which Apple's Git
+already requires.
+
 ### Architecture highlights
 
 ```text
@@ -400,6 +460,8 @@ Home Manager links:
 - `~/.dotfiles/config/herdr/config.toml` to `~/.config/herdr/config.toml`
 - `~/.dotfiles/config/rex/init.lua` to `~/.config/rex/init.lua`
 - `~/.dotfiles/config/starship.toml` to `~/.config/starship.toml`
+- On macOS only, `~/.dotfiles/config/voxtype/config.toml` to
+  `~/.config/voxtype/config.toml`
 - `~/.dotfiles/config/ghostty/config` to `~/.config/ghostty/config`
 - One of `~/.dotfiles/config/ghostty/{macos,omarchy}.conf` to
   `~/.config/ghostty/platform.conf`
