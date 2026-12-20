@@ -151,19 +151,24 @@ check_managed_links() {
 
 check_command() {
   local label=$1
+  local output
   shift
 
   if ! command -v "$1" >/dev/null 2>&1; then
     fail "$label: $1 is not on PATH"
-  elif "$@" </dev/null >/dev/null 2>&1; then
+  elif output=$("$@" </dev/null 2>&1); then
     ok "$label passed"
   else
     fail "$label failed"
+    printf '%s\n' "$output" | sed 's/^/     /'
   fi
 }
 
 check_verification_commands() {
-  check_command "nvim --headless '+qa'" nvim --headless '+qa'
+  # nvim exits 0 even when its config throws, so the check exits 1 itself if
+  # startup left an error, once lazy.nvim's deferred plugin setup has run.
+  check_command "nvim startup" nvim --headless \
+    '+lua vim.schedule(function() if vim.v.errmsg ~= "" then vim.cmd.cquit() end vim.cmd.qall({ bang = true }) end)'
   check_command "herdr config check" herdr config check
 
   if [[ "$(uname -s)" == Darwin ]]; then

@@ -714,8 +714,11 @@ shadows a Home Manager command:
 dot doctor
 ```
 
-The commands below are the manual form of those checks. `dot doctor` runs
-`nvim --headless '+qa'` and `herdr config check` itself:
+The commands below are the manual form of those checks. A failing check prints
+the tool's output under its `fail` line. Neovim exits 0 even when its
+configuration throws, so read what `nvim --headless '+qa'` prints rather than
+its exit status. `dot doctor` instead fails the check when startup leaves an
+error in `v:errmsg`, after lazy.nvim has set up the plugins:
 
 ```sh
 command -v nvim
