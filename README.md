@@ -235,7 +235,7 @@ installs:
 - ripgrep, fd, fzf, jq, and lazygit
 - Node.js and Prettier
 - Download tools required by `lazy.nvim` and Mason
-- Git, Herdr `v0.8.0`, Hack Nerd Font, and `wl-clipboard` on Linux
+- Git, Herdr `v0.9.5`, Hack Nerd Font, and `wl-clipboard` on Linux
 - The Rex CLI on `PATH` on macOS
 - A `dot` command that runs `~/.dotfiles/bin/dot`
 
